@@ -24,7 +24,17 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.12))
 
-  packages/builder: {}
+  packages/builder:
+    dependencies:
+      '@form-builder/core':
+        specifier: workspace:*
+        version: link:../core
+      '@form-builder/ui-shared':
+        specifier: workspace:*
+        version: link:../ui-shared
+      preact:
+        specifier: ^11.3.0
+        version: 11.3.0
 
   packages/core:
     dependencies:
