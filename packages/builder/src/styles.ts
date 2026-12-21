@@ -1,5 +1,7 @@
 /** Gaya tambahan builder. Dipakai bersama `formCss` agar kanvas identik dengan renderer. */
 export const builderCss = /* css */ `
+/* Builder mengisi tinggi elemen host (host menentukan tingginya; minimal 520px). */
+.fb-root { height: 100%; }
 .fbb {
   position: relative;
   display: flex;
