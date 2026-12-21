@@ -20,6 +20,7 @@ supaya terjemahan mudah ditambahkan.
 ## Daftar isi
 
 - [Mulai cepat](#mulai-cepat)
+- [Halaman server-rendered (tanpa bundler)](#halaman-server-rendered-tanpa-bundler)
 - [Isolasi dari aplikasi host](#isolasi-dari-aplikasi-host)
 - [Skema JSON](#skema-json)
 - [Renderer](#renderer)
@@ -36,8 +37,9 @@ supaya terjemahan mudah ditambahkan.
 ## Mulai cepat
 
 > **Status pemasangan:** paket belum dipublikasikan ke registry mana pun (library ini untuk pemakaian internal).
-> Sementara, jalankan `mise exec -- pnpm build` di repo ini; hasilnya ada di `packages/*/dist`.
-> Cara distribusi ke aplikasi lain masih akan ditetapkan.
+> Jalankan `mise exec -- pnpm build`; hasilnya ada di `packages/*/dist`. Untuk halaman tanpa bundler, pakai berkas
+> tunggal `packages/*/dist/min/*.min.js` ([lihat di bawah](#halaman-server-rendered-tanpa-bundler)). Cara
+> distribusi untuk aplikasi ber-bundler (tarball atau registry) masih akan ditetapkan.
 
 HTML polos, tanpa framework (contoh lengkapnya ada di [`examples/plain-html`](examples/plain-html/index.html)):
 
@@ -60,6 +62,64 @@ HTML polos, tanpa framework (contoh lengkapnya ada di [`examples/plain-html`](ex
   form.addEventListener('fb-submit', (e) => console.log(e.detail.values));
 </script>
 ```
+
+## Halaman server-rendered (tanpa bundler)
+
+Untuk halaman yang dirender server (PHP, Laravel Blade, Django, dsb.) dan hanya menyisipkan `<script>`, pakai berkas
+tunggal hasil build. Setiap berkas mandiri (membawa Preact dan Zod sendiri), sudah diminify, dan mendaftarkan
+elemennya otomatis begitu dimuat:
+
+| Berkas | Isi | Ukuran (gzip) |
+| --- | --- | --- |
+| `packages/renderer/dist/min/form-builder-renderer.min.js` | `<fb-renderer>` | 133 kB (38 kB) |
+| `packages/builder/dist/min/form-builder-builder.min.js` | `<fb-builder>` | 182 kB (51 kB) |
+| `packages/print/dist/min/form-builder-print.min.js` | `printForm`, `createPrintPreview` | 129 kB (37 kB) |
+
+Salin ke folder statis aplikasi (mis. `/vendor/form-builder/`). Sourcemap (`*.min.js.map`) bersifat opsional. Saat
+rilis, tambahkan nomor versi pada nama berkas agar cache browser tidak menyimpan versi lama.
+
+**Skema lewat atribut.** Server menaruh JSON langsung di atribut `schema` (dan `values` untuk nilai awal); form tampil
+tanpa JavaScript tambahan:
+
+```html
+<fb-renderer id="form" submit-label="Simpan"
+  schema="{{ skema_json_ter-escape }}"
+  values="{{ nilai_json_ter-escape }}"></fb-renderer>
+
+<script type="module" src="/vendor/form-builder/form-builder-renderer.min.js"></script>
+```
+
+JSON **wajib di-escape sebagai atribut HTML** (tanda kutip menjadi `&quot;`): di PHP `htmlspecialchars(json_encode($skema), ENT_QUOTES)`,
+di Blade dan Django cukup keluaran biasa karena auto-escape menanganinya (contoh template ini belum diuji di
+framework-nya; dasarnya escape HTML standar). Mengganti atribut setelah halaman dimuat merender ulang form, dan atribut
+yang rusak dilaporkan lewat `fb-schema-error` tanpa membuat halaman error.
+
+**Mengirim hasil ke server.** Input di dalam Shadow DOM **tidak ikut terkirim** oleh `<form method="post">` biasa.
+Tangkap event lalu kirim JSON:
+
+```html
+<script>
+  document.getElementById('form').addEventListener('fb-submit', function (e) {
+    fetch('/simpan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(e.detail.values) });
+  });
+</script>
+```
+
+**Builder** dipakai serupa: `<fb-builder schema="...">` memuat skema tersimpan, dan skema dikirim ke server dari
+`fb-change` bila `valid` (atau dari `getSchema()`).
+
+**Cetak** dimuat hanya saat dibutuhkan, bahkan dari skrip biasa (bukan module), lewat `import()` dinamis:
+
+```js
+import('/vendor/form-builder/form-builder-print.min.js').then(function (m) {
+  return m.printForm({ schema: skema, values: nilai, title: 'Formulir' });
+});
+```
+
+Contoh lengkap yang jalan: [`examples/server-rendered`](examples/server-rendered/index.html) (renderer dan cetak) dan
+[`builder.html`](examples/server-rendered/builder.html). Berkas diuji apa adanya di Chromium (tanpa Vite atau bundler)
+oleh `e2e/min.spec.ts`. Berkas dimuat sebagai ES module (`<script type="module">`) dengan target ES2022, yaitu browser
+modern; browser yang lebih lama belum didukung.
 
 ## Isolasi dari aplikasi host
 
@@ -329,7 +389,7 @@ mise exec -- pnpm test         # vitest (happy-dom)
 mise exec -- pnpm typecheck    # tsc di semua paket, termasuk berkas tes
 mise exec -- pnpm build        # semua paket → packages/*/dist
 mise run browsers              # unduh Chromium untuk Playwright
-mise exec -- pnpm test:e2e     # tes visual di Chromium (kesamaan renderer vs print, isolasi)
+mise exec -- pnpm test:e2e     # tes di Chromium: kesamaan tampilan, isolasi, dan berkas .min.js (jalankan build dulu)
 ```
 
 Halaman demo untuk dicoba di browser: `node_modules/.bin/vite --config e2e/vite.config.ts` lalu buka
@@ -380,4 +440,7 @@ examples/            contoh embed
 - Setiap paket membawa dependensinya sendiri (Preact, Zod) demi isolasi, sehingga memakai beberapa paket sekaligus
   menambah ukuran halaman. Ukuran kira-kira: renderer ±167 kB (gzip ±42), print ±162 kB (±41), builder ±231 kB (±58).
 - Hasil cetak memakai dialog cetak browser; tidak ada unduhan PDF langsung.
+- `<form method="post">` bawaan browser tidak mengirim isi `<fb-renderer>` (Shadow DOM); kirim lewat `fb-submit` dan
+  `fetch`. Dukungan atribut `name` agar elemen ikut terkirim oleh form native belum ada.
+- Berkas `.min.js` hanya berbentuk ES module (target ES2022); belum ada bentuk IIFE untuk `<script>` biasa atau browser lama.
 - Tes visual hanya berjalan di Chromium (renderer vs print, dan builder vs renderer pada satu skema contoh); Firefox/Safari belum diuji.

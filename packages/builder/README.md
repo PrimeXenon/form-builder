@@ -38,3 +38,9 @@ lapisan tampilan yang sama dengan renderer dan print.
 - Builder mengisi tinggi elemen hostnya (minimal 520px); beri tinggi lewat CSS.
 - Drag-drop tidak jalan di layar sentuh; klik palet dan tombol toolbar field tetap tersedia.
 - Paket ini membundel renderer (untuk pratinjau) dan Preact di dalamnya.
+
+## Berkas `.min.js` (tanpa bundler)
+
+`dist/min/form-builder-builder.min.js` adalah berkas tunggal yang mandiri dan sudah diminify, untuk halaman yang hanya menyisipkan
+`<script type="module" src="...">`. Elemen terdaftar otomatis begitu berkas dimuat; skema bisa dikirim server lewat atribut `schema`. Lihat
+bagian "Halaman server-rendered" di [README utama](../../README.md).

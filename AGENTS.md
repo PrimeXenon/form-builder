@@ -31,7 +31,7 @@ mise exec -- pnpm install
 mise exec -- pnpm test         # vitest, semua paket (happy-dom)
 mise exec -- pnpm typecheck    # tsc di setiap paket
 mise exec -- pnpm build        # semua paket → packages/*/dist
-mise exec -- pnpm test:e2e     # Playwright di Chromium sungguhan (kesamaan renderer vs print, isolasi)
+mise exec -- pnpm test:e2e     # Playwright di Chromium sungguhan (kesamaan tampilan, isolasi, berkas .min.js)
 ```
 
 **Selalu jalankan `typecheck`, bukan hanya `test` dan `build`**: tes dan build tidak memeriksa tipe berkas tes,
@@ -49,8 +49,8 @@ packages/renderer    FormRenderer (controller) + <fb-renderer>
 packages/print       renderPrintDocument / printForm / createPrintPreview
 packages/builder     FormBuilder (controller) + <fb-builder>
 packages/react|vue   pembungkus tipis atas elemen custom
-e2e/                 halaman demo (harness) untuk dilihat manual atau diuji
-examples/            contoh embed
+e2e/                 halaman demo (harness), tes Playwright, dan static-server.mjs (melayani build apa adanya, port 4174)
+examples/            contoh embed (plain-html, server-rendered)
 ```
 
 Paket workspace dibaca langsung dari **source** (`tsconfig.base.json` `paths` dan alias Vite/Vitest
@@ -95,6 +95,9 @@ Paket workspace dibaca langsung dari **source** (`tsconfig.base.json` `paths` da
   `repeater`. Id kolom menutupi id field tingkat-atas dengan nama sama di dalam kondisi kolom itu; `ops.ts`
   (`moveField`, `renameField`) menangani cakupan ini. Jangan menulis ulang kondisi tanpa melewati `ops`.
 - Preact `render()` menghapus anak yang sudah ada di mount; UI dirender ke `div.fb-root` di dalam shadow root.
+- **`sideEffects` di `package.json` membuat impor `./register.js` dibuang saat bundling** (hanya `dist/register.js` yang
+  ditandai berefek samping). Entry `src/min.ts` karena itu memanggil `defineRenderer()`/`defineBuilder()` secara
+  eksplisit. Ini pernah membuat berkas `.min.js` tidak mendaftarkan elemen; `e2e/min.spec.ts` menangkapnya.
 - `ui-shared` bersifat `private` dan di-bundle ke paket lain. **`renderer`/`builder`/`print` belum bisa di-`pnpm pack`**
   (dependensi ke paket private) dan file `.d.ts`-nya masih merujuk paket internal. Perapian ini tertunda sampai cara
   distribusi diputuskan.
@@ -129,6 +132,10 @@ Jangan membalik keputusan ini tanpa membahasnya dengan pemilik repo; alasannya t
   keyboard, klik palet dan tombol toolbar tetap tersedia. Drag-drop bawaan kita teruji di Chromium (Playwright).
 - **Pola controller, bukan hook, untuk state global** (`FormRenderer`, `FormBuilder`): state ada di kelas biasa yang
   memanggil `render()` Preact sinkron, sehingga bisa dites dan dipakai tanpa Web Component.
+- **Berkas `.min.js` tunggal per produk sebagai jalur distribusi utama** (renderer, builder, print; `dist/min/`),
+  karena host kebanyakan halaman server-rendered biasa dan hanya sedikit yang memakai bundler. Skema dikirim server
+  lewat **atribut** `schema` (bukan blok JSON terpisah) agar fleksibel dan tanpa JavaScript tambahan. Tarball untuk
+  aplikasi ber-bundler menyusul. Berkas hanya berbentuk ES module (target ES2022); tidak ada objek global.
 - **Teks UI hanya Bahasa Indonesia, tetapi dipisah ke berkas strings** agar i18n mudah ditambahkan nanti.
 - **Operasi skema murni dan immutable di `core`** (`ops.ts`), dipakai builder dan bisa dites tanpa DOM; builder tidak
   mengubah skema dengan cara lain.
@@ -160,10 +167,13 @@ Peta jalan, berurutan menurut perkiraan kegunaannya:
    Percobaan `rolldown-plugin-dts` gagal karena ikut menggabungkan tipe Zod (butuh build dua tahap per paket).
 2. Menjalankan contoh React dan Vue sebagai aplikasi sungguhan (pembungkusnya baru dites di happy-dom).
 3. Memperluas tes visual: lebih banyak skema (termasuk repeater dan kondisi), serta browser lain bila perlu.
-4. Host dengan CSP ketat: pertimbangkan `z.config({ jitless: true })` di `core` agar Zod tidak menguji `new Function`
+4. Dukungan form native: atribut `name` pada `<fb-renderer>`/`<fb-builder>` (form-associated custom element) agar
+   isinya ikut terkirim oleh `<form method="post">`. Sekarang host harus memakai `fb-submit` + `fetch`. Juga bentuk
+   IIFE/target lebih rendah bila ada host dengan browser lama, dan penamaan berkas `.min.js` bernomor versi saat rilis.
+5. Host dengan CSP ketat: pertimbangkan `z.config({ jitless: true })` di `core` agar Zod tidak menguji `new Function`
    (dan menguji perilakunya di halaman ber-CSP sungguhan). Uji juga pembungkus dengan React 18 dan Vue 3.4 (saat ini
    hanya React 19 dan Vue 3.5 yang dites, padahal peer dependency mengizinkan rentang lebih lebar).
-5. Opsional: mengecilkan bundle (mis. `zod/mini`), membundel font, dan mendukung `customControls` dari komponen
+6. Opsional: mengecilkan bundle (mis. `zod/mini`), membundel font, dan mendukung `customControls` dari komponen
    React/Vue (saat ini harus komponen Preact).
 
 Batasan yang diketahui (juga di README): UI hanya Bahasa Indonesia; drag-drop tidak jalan di layar sentuh;

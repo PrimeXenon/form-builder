@@ -36,3 +36,9 @@ Atur variabel `--fb-*` pada elemen (mis. `fb-renderer { --fb-color-primary: #0f7
 utama.
 
 Preact dan dependensi lain sudah dibundel di dalam paket ini.
+
+## Berkas `.min.js` (tanpa bundler)
+
+`dist/min/form-builder-renderer.min.js` adalah berkas tunggal yang mandiri dan sudah diminify, untuk halaman yang hanya menyisipkan
+`<script type="module" src="...">`. Elemen terdaftar otomatis begitu berkas dimuat; skema bisa dikirim server lewat atribut `schema`. Lihat
+bagian "Halaman server-rendered" di [README utama](../../README.md).

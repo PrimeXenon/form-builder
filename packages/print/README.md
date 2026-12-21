@@ -36,3 +36,9 @@ Nilai tampil sebagai teks statis (mode baca-saja). Tidak ada unduhan PDF langsun
   hasil cetak memakai nilai bawaan.
 - Font memakai tumpukan font sistem, sehingga huruf di PDF bergantung pada OS.
 - Preact dan dependensi lain sudah dibundel di dalam paket ini.
+
+## Berkas `.min.js` (tanpa bundler)
+
+`dist/min/form-builder-print.min.js` adalah berkas tunggal yang mandiri dan sudah diminify, untuk halaman yang hanya menyisipkan
+`<script type="module" src="...">`. Fungsinya diimpor dengan `import("/vendor/form-builder-print.min.js")` bahkan dari skrip biasa. Lihat
+bagian "Halaman server-rendered" di [README utama](../../README.md).
