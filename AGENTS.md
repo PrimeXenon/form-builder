@@ -111,14 +111,22 @@ Jangan membalik keputusan ini tanpa membahasnya dengan pemilik repo; alasannya t
   React, dan Vue, sambil memberi isolasi gaya yang sesungguhnya. Pembungkus sengaja hanya meneruskan props dan event.
 - **Preact di-bundle di setiap paket** (bukan peer dependency). Supaya tidak bentrok dengan versi framework di host.
   Harganya ukuran: memakai beberapa paket sekaligus menduplikasi Preact dan Zod.
-- **Zod untuk skema, evaluator kondisi tanpa `eval`.** Validasi skema yang ketat dan aman dari injeksi/CSP; skema juga
-  bisa dipakai ulang di server lewat `@form-builder/core`.
-- **Cetak lewat `window.print()` di iframe tersembunyi**, bukan unduhan PDF langsung (html2canvas + jsPDF). Jalur itu
-  merasterisasi halaman (teks buram dan tidak bisa dipilih/dicari) dan menambah dependensi besar; dialog cetak
-  menghasilkan PDF dengan teks asli tanpa server.
-- **Drag-drop memakai HTML5 bawaan browser**, bukan Pragmatic drag-and-drop. Pustaka itu memasang listener di level
-  `window`, dan event yang melewati batas Shadow DOM di-retarget ke elemen host; builder hidup sepenuhnya di dalam
-  shadow root. Tanpa dependensi juga. Untuk sentuhan dan keyboard, klik palet dan tombol toolbar tetap tersedia.
+- **Zod untuk skema; evaluator kondisi buatan sendiri tanpa `eval`.** Validasi skema yang ketat, dan skema bisa dipakai
+  ulang di server lewat `@form-builder/core`. Catatan CSP (dibaca dari kode Zod 4.6.7, belum diuji di halaman ber-CSP):
+  Zod memakai `new Function` untuk mempercepat parsing bila diizinkan. Ia menguji dulu dengan `try/catch` dan jatuh ke
+  jalur biasa bila diblokir, jadi tetap jalan, tetapi pada CSP ketat (tanpa `unsafe-eval`) pengujian itu bisa tercatat
+  sebagai pelanggaran CSP. Opsi `jitless` mematikannya; belum diatur di repo ini (lihat peta jalan).
+- **Cetak lewat `window.print()` di iframe tersembunyi**, bukan unduhan PDF langsung (html2canvas + jsPDF). Pendekatan
+  itu menggambar halaman menjadi gambar (teks tidak bisa dipilih dan bisa buram) dan menambah dependensi besar. Teruji:
+  PDF dari Chromium untuk dokumen print kita berisi teks yang bisa diekstrak (`pdftotext`) dengan font tertanam, ukuran
+  A4. Yang tidak teruji: dialog cetak itu sendiri (tidak bisa dijalankan tanpa kepala), dan jalur html2canvas/jsPDF
+  (tidak dicoba; sifat rasterisasinya adalah pengetahuan umum).
+- **Drag-drop memakai HTML5 bawaan browser**, bukan Pragmatic drag-and-drop. Ini penilaian dari kode pustaka
+  (`@atlaskit/pragmatic-drag-and-drop` 4.0.2), **bukan hasil uji di builder**: ia memasang listener di `window`,
+  melakukan hit-test dengan `elementsFromPoint`, dan tidak punya penanganan Shadow DOM (tidak ada `composedPath`,
+  `shadowRoot`, atau `getRootNode`). Event dan hit-test tingkat dokumen tidak menembus shadow root dan menunjuk ke
+  elemen host, sedangkan builder hidup seluruhnya di dalam shadow root. Tanpa dependensi juga. Untuk sentuhan dan
+  keyboard, klik palet dan tombol toolbar tetap tersedia. Drag-drop bawaan kita teruji di Chromium (Playwright).
 - **Pola controller, bukan hook, untuk state global** (`FormRenderer`, `FormBuilder`): state ada di kelas biasa yang
   memanggil `render()` Preact sinkron, sehingga bisa dites dan dipakai tanpa Web Component.
 - **Teks UI hanya Bahasa Indonesia, tetapi dipisah ke berkas strings** agar i18n mudah ditambahkan nanti.
@@ -128,8 +136,9 @@ Jangan membalik keputusan ini tanpa membahasnya dengan pemilik repo; alasannya t
 Dari rencana awal yang **tidak dikerjakan** (sengaja atau belum):
 
 - **Font tidak di-bundle.** Rencana awal menyebut font bawaan agar hasil konsisten; saat ini memakai tumpukan font
-  sistem (`--fb-font`). Akibatnya tampilan bisa sedikit berbeda antar OS. Host bisa menimpa `--fb-font`. Tes visual
-  berjalan di satu mesin sehingga tidak menangkap perbedaan ini.
+  sistem (`--fb-font`). Akibatnya tampilan bisa sedikit berbeda antar OS (di mesin ini PDF memakai Liberation Sans
+  sebagai pengganti). Host bisa menimpa `--fb-font`. Tes visual berjalan di satu mesin sehingga tidak menangkap
+  perbedaan ini.
 - **Tidak ada unduhan PDF langsung** (lihat alasan di atas).
 
 ## Status dan yang belum dikerjakan
@@ -152,9 +161,12 @@ Peta jalan, berurutan menurut perkiraan kegunaannya:
    Percobaan `rolldown-plugin-dts` gagal karena ikut menggabungkan tipe Zod (butuh build dua tahap per paket).
 3. Menjalankan contoh React dan Vue sebagai aplikasi sungguhan (pembungkusnya baru dites di happy-dom).
 4. Memperluas tes visual: lebih banyak skema (termasuk repeater dan kondisi), serta browser lain bila perlu.
-5. Opsional: mengecilkan bundle (mis. `zod/mini`), membundel font, dan mendukung `customControls` dari komponen
+5. Host dengan CSP ketat: pertimbangkan `z.config({ jitless: true })` di `core` agar Zod tidak menguji `new Function`
+   (dan menguji perilakunya di halaman ber-CSP sungguhan). Uji juga pembungkus dengan React 18 dan Vue 3.4 (saat ini
+   hanya React 19 dan Vue 3.5 yang dites, padahal peer dependency mengizinkan rentang lebih lebar).
+6. Opsional: mengecilkan bundle (mis. `zod/mini`), membundel font, dan mendukung `customControls` dari komponen
    React/Vue (saat ini harus komponen Preact).
 
 Batasan yang diketahui (juga di README): UI hanya Bahasa Indonesia; drag-drop tidak jalan di layar sentuh;
-kondisi bersarang/`not` hanya baca-saja di builder; `NumberField.unit` tersimpan tetapi belum ditampilkan;
+kondisi bersarang/`not` hanya baca-saja di builder; `NumberField.unit` tersimpan tetapi belum ditampilkan di renderer/print dan belum bisa diatur di builder;
 `customControls` harus komponen Preact.

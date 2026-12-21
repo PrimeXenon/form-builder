@@ -108,7 +108,7 @@ Properti umum setiap field: `id` (huruf/angka/garis bawah, diawali huruf atau `_
 | `repeater` | `columns: Field[]` (field biasa), `minRows`, `maxRows` | `Array<Record<string, nilai>>` |
 | `x-...` | `props` bebas; lihat [field kustom](#field-kustom-lanjutan) | bebas |
 
-> `unit` pada field `number` tersimpan di skema tetapi belum ditampilkan.
+> `unit` pada field `number` tersimpan di skema, tetapi belum ditampilkan di renderer/print dan belum bisa diatur di builder.
 
 ### Kondisi
 
@@ -358,12 +358,18 @@ examples/            contoh embed
 - **Preact di-bundle di setiap paket**, supaya tidak bentrok dengan versi framework di host (harganya ukuran bundle).
 - **Cetak lewat dialog cetak browser**, bukan unduhan PDF langsung: PDF yang dihasilkan berisi teks asli (bisa
   dipilih dan dicari), tanpa server dan tanpa pustaka rasterisasi.
-- **Drag-drop HTML5 bawaan browser**, tanpa dependensi, agar aman di dalam Shadow DOM.
+- **Drag-drop HTML5 bawaan browser**, tanpa dependensi. Pustaka drag-drop yang ditinjau (Pragmatic drag-and-drop)
+  tidak menangani Shadow DOM di kodenya, sehingga berisiko di dalam builder; ini penilaian dari kode, belum dicoba.
 - **Teks antarmuka dipisah ke berkas strings**, sehingga terjemahan bisa ditambahkan tanpa mengubah komponen.
 
 ## Batasan yang perlu diketahui
 
 - Teks antarmuka hanya Bahasa Indonesia (belum ada pilihan bahasa).
+- Halaman dengan CSP ketat (tanpa `unsafe-eval`): library tidak memakai `eval`, tetapi Zod menguji `new Function` sekali
+  untuk mempercepat parsing. Bila diblokir ia jatuh ke jalur biasa dan tetap berfungsi, namun pengujiannya bisa
+  tercatat sebagai pelanggaran CSP. Belum diuji di halaman ber-CSP sungguhan.
+- Pembungkus React dan Vue baru dites dengan React 19 dan Vue 3.5; versi lain dalam rentang peer dependency
+  (React 18, Vue 3.4) seharusnya jalan tetapi belum diuji.
 - Font memakai tumpukan font sistem (tidak di-bundle), jadi tampilan bisa sedikit berbeda antar OS. Atur `--fb-font`
   bila perlu huruf yang pasti sama.
 - Drag-drop memakai HTML5 bawaan browser: tidak jalan di layar sentuh (gunakan klik palet dan tombol di toolbar
