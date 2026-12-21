@@ -11,11 +11,13 @@ import {
 } from '@form-builder/core';
 import {
   FormView,
+  PaperViewer,
   SchemaError,
   defaultStrings,
   setValue,
   type CustomControls,
   type Strings,
+  type Zoom,
 } from '@form-builder/ui-shared';
 
 export interface RendererOptions {
@@ -28,6 +30,9 @@ export interface RendererOptions {
   customControls?: CustomControls;
   registry?: FieldRegistry;
   strings?: Strings;
+  /** 1 = 100% (ukuran kertas sebenarnya); `'fit'` (bawaan) = pas lebar tanpa memperbesar. */
+  zoom?: Zoom;
+  onZoom?: (zoom: Zoom) => void;
   onChange?: (detail: { values: Values; errors: Record<string, string> }) => void;
   onSubmit?: (detail: { values: Values }) => void;
   onInvalid?: (detail: { errors: Record<string, string> }) => void;
@@ -44,12 +49,14 @@ export class FormRenderer {
   private errors: Record<string, string> = {};
   private showErrors = false;
   private opts: RendererOptions;
+  private zoom: Zoom;
 
   constructor(
     private readonly mount: HTMLElement,
     options: RendererOptions = {},
   ) {
     this.opts = { ...options };
+    this.zoom = options.zoom ?? 'fit';
     if (options.values) this.values = { ...options.values };
     if (options.schema !== undefined) this.parse(options.schema);
     this.draw();
@@ -78,7 +85,12 @@ export class FormRenderer {
 
   setOptions(patch: Partial<RendererOptions>): void {
     this.opts = { ...this.opts, ...patch };
+    if ('zoom' in patch) this.zoom = patch.zoom ?? 'fit';
     this.draw();
+  }
+
+  getZoom(): Zoom {
+    return this.zoom;
   }
 
   /** Validasi dan tampilkan error. Setelah ini error diperbarui langsung saat nilai berubah. */
@@ -141,6 +153,12 @@ export class FormRenderer {
     this.opts.onChange?.({ values: this.getValues(), errors: this.errors });
   };
 
+  private handleZoom = (zoom: Zoom): void => {
+    this.zoom = zoom;
+    this.draw();
+    this.opts.onZoom?.(zoom);
+  };
+
   private handleSubmit = (e: Event): void => {
     e.preventDefault();
     this.submit();
@@ -157,7 +175,9 @@ export class FormRenderer {
       render(<SchemaError issues={parsed.issues} strings={strings} />, this.mount);
       return;
     }
+    // Kesalahan skema tidak punya kertas yang bisa ditampilkan, jadi dirender polos (di atas).
     render(
+      <PaperViewer page={parsed.data.page} zoom={this.zoom} onZoom={this.handleZoom} strings={strings}>
       <form noValidate onSubmit={this.handleSubmit}>
         <FormView
           form={parsed.data}
@@ -175,7 +195,8 @@ export class FormRenderer {
             </button>
           </div>
         )}
-      </form>,
+      </form>
+      </PaperViewer>,
       this.mount,
     );
   }

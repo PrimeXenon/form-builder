@@ -189,3 +189,84 @@ describe('<fb-renderer>', () => {
     expect(el.getValues()).toEqual({ r: 5 });
   });
 });
+
+describe('<fb-renderer> sebagai PDF viewer', () => {
+  const sheet = (el: HTMLElement) => q(el, '.fb-sheet')!;
+  const zoomOf = (el: HTMLElement) => sheet(el).style.zoom;
+  const btn = (el: HTMLElement, label: string) => q<HTMLButtonElement>(el, `button[aria-label="${label}"]`)!;
+
+  it('tanpa `page` pada skema: A4 portrait, margin 15 mm, dan form ada di dalam lembar', () => {
+    const el = mountEl();
+    el.schema = schema;
+    expect(sheet(el).style.width).toBe('210mm');
+    expect(sheet(el).style.minHeight).toBe('297mm');
+    expect(sheet(el).style.padding).toBe('15mm');
+    expect(sheet(el).querySelector('#fb-nama')).not.toBeNull();
+    expect(q(el, '.fb-zoombar-paper')!.textContent).toContain('A4 · 210 × 297 mm');
+  });
+
+  it('mengikuti `page` pada skema (ukuran mm, orientasi, margin)', () => {
+    const el = mountEl();
+    el.schema = { ...schema, page: { paper: 'Letter', orientation: 'landscape', marginMm: 20 } };
+    expect(sheet(el).style.width).toBe('279.4mm');
+    expect(sheet(el).style.minHeight).toBe('215.9mm');
+    expect(sheet(el).style.padding).toBe('20mm');
+    expect(q(el, '.fb-zoombar-paper')!.textContent).toContain('Letter · 279,4 × 215,9 mm');
+  });
+
+  it('kertas di skema yang tidak ada dalam daftar jatuh ke A4', () => {
+    const el = mountEl();
+    el.schema = { ...schema, page: { paper: 'A0', marginMm: 10 } };
+    expect(sheet(el).style.width).toBe('210mm');
+    expect(sheet(el).style.minHeight).toBe('297mm');
+    expect(sheet(el).style.padding).toBe('10mm');
+    expect(q(el, '.fb-zoombar-paper')!.textContent).toContain('A4 · 210 × 297 mm');
+    expect(q(el, '.fb-schema-error')).toBeNull(); // skema tetap diterima
+  });
+
+  it('atribut zoom, tombol perbesar/perkecil, dan event fb-zoom', () => {
+    const el = mountEl({ zoom: '1' });
+    el.schema = schema;
+    const zooms: unknown[] = [];
+    el.addEventListener('fb-zoom', (e) => zooms.push((e as CustomEvent).detail.zoom));
+    expect(zoomOf(el)).toBe('1');
+    btn(el, 'Perbesar').click();
+    expect(zoomOf(el)).toBe('1.25');
+    expect(q(el, '.fb-zoom-value')!.textContent).toBe('125%');
+    btn(el, 'Perkecil').click();
+    btn(el, 'Perkecil').click();
+    expect(zoomOf(el)).toBe('0.75');
+    expect(zooms).toEqual([1.25, 1, 0.75]);
+    expect(el.zoom).toBe(0.75);
+  });
+
+  it('"Pas lebar" dan klik persen mengembalikan ke 100%', () => {
+    const el = mountEl({ zoom: '2' });
+    el.schema = schema;
+    expect(zoomOf(el)).toBe('2');
+    q<HTMLButtonElement>(el, '.fb-zoom-value')!.click();
+    expect(zoomOf(el)).toBe('1');
+    expect(el.zoom).toBe(1);
+    const fit = [...el.shadowRoot!.querySelectorAll('button')].find((b) => b.textContent === 'Pas lebar')!;
+    fit.click();
+    expect(el.zoom).toBe('fit');
+    expect(fit.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('zoom dari properti dijepit ke rentang; nilai tak valid kembali ke "pas lebar"', () => {
+    const el = mountEl();
+    el.schema = schema;
+    el.zoom = 99;
+    expect(el.zoom).toBe(3);
+    el.setAttribute('zoom', 'bukan-angka');
+    expect(el.zoom).toBe('fit');
+  });
+
+  it('mengubah zoom tidak menghapus isian', () => {
+    const el = mountEl({ zoom: '1' });
+    el.schema = schema;
+    type(q<HTMLInputElement>(el, '#fb-nama')!, 'Budi');
+    btn(el, 'Perbesar').click();
+    expect(q<HTMLInputElement>(el, '#fb-nama')!.value).toBe('Budi');
+  });
+});
