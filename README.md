@@ -30,6 +30,7 @@ supaya terjemahan mudah ditambahkan.
 - [Validasi di server](#validasi-di-server)
 - [Tema](#tema)
 - [Pengembangan](#pengembangan)
+- [Keputusan desain](#keputusan-desain)
 - [Batasan yang perlu diketahui](#batasan-yang-perlu-diketahui)
 
 ## Mulai cepat
@@ -349,9 +350,22 @@ e2e/                 halaman demo dan harness uji
 examples/            contoh embed
 ```
 
+## Keputusan desain
+
+- **Library saja, tanpa backend:** builder hanya menghasilkan JSON; menyimpannya adalah urusan host.
+- **Web Component + Shadow DOM** dengan pembungkus tipis per framework: satu implementasi untuk HTML polos, React,
+  dan Vue, dengan isolasi gaya yang sesungguhnya.
+- **Preact di-bundle di setiap paket**, supaya tidak bentrok dengan versi framework di host (harganya ukuran bundle).
+- **Cetak lewat dialog cetak browser**, bukan unduhan PDF langsung: PDF yang dihasilkan berisi teks asli (bisa
+  dipilih dan dicari), tanpa server dan tanpa pustaka rasterisasi.
+- **Drag-drop HTML5 bawaan browser**, tanpa dependensi, agar aman di dalam Shadow DOM.
+- **Teks antarmuka dipisah ke berkas strings**, sehingga terjemahan bisa ditambahkan tanpa mengubah komponen.
+
 ## Batasan yang perlu diketahui
 
 - Teks antarmuka hanya Bahasa Indonesia (belum ada pilihan bahasa).
+- Font memakai tumpukan font sistem (tidak di-bundle), jadi tampilan bisa sedikit berbeda antar OS. Atur `--fb-font`
+  bila perlu huruf yang pasti sama.
 - Drag-drop memakai HTML5 bawaan browser: tidak jalan di layar sentuh (gunakan klik palet dan tombol di toolbar
   field). Kolom `repeater` diatur lewat panel properti, bukan diseret.
 - Kondisi bersarang atau memakai `not` tampil baca-saja di builder (hanya bisa dihapus); kondisi sederhana dan

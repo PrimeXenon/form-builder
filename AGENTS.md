@@ -101,6 +101,37 @@ Paket workspace dibaca langsung dari **source** (`tsconfig.base.json` `paths` da
 - Memuat skema ke builder (`el.schema = ...`) menyetel ulang riwayat undo dan seleksi; pembungkus React/Vue
   mengabaikan skema yang berasal dari event builder sendiri (objek yang sama) untuk menghindarinya.
 
+## Keputusan dan alasannya
+
+Jangan membalik keputusan ini tanpa membahasnya dengan pemilik repo; alasannya tercatat agar tidak diperdebatkan ulang.
+
+- **Hanya library, tanpa backend.** Builder cuma menghasilkan JSON dan host yang menyimpannya. Menjaga cakupan kecil dan
+  tidak memaksakan penyimpanan/otentikasi pada host.
+- **Web Component + Shadow DOM, dengan pembungkus tipis per framework.** Satu implementasi yang jalan di HTML polos,
+  React, dan Vue, sambil memberi isolasi gaya yang sesungguhnya. Pembungkus sengaja hanya meneruskan props dan event.
+- **Preact di-bundle di setiap paket** (bukan peer dependency). Supaya tidak bentrok dengan versi framework di host.
+  Harganya ukuran: memakai beberapa paket sekaligus menduplikasi Preact dan Zod.
+- **Zod untuk skema, evaluator kondisi tanpa `eval`.** Validasi skema yang ketat dan aman dari injeksi/CSP; skema juga
+  bisa dipakai ulang di server lewat `@form-builder/core`.
+- **Cetak lewat `window.print()` di iframe tersembunyi**, bukan unduhan PDF langsung (html2canvas + jsPDF). Jalur itu
+  merasterisasi halaman (teks buram dan tidak bisa dipilih/dicari) dan menambah dependensi besar; dialog cetak
+  menghasilkan PDF dengan teks asli tanpa server.
+- **Drag-drop memakai HTML5 bawaan browser**, bukan Pragmatic drag-and-drop. Pustaka itu memasang listener di level
+  `window`, dan event yang melewati batas Shadow DOM di-retarget ke elemen host; builder hidup sepenuhnya di dalam
+  shadow root. Tanpa dependensi juga. Untuk sentuhan dan keyboard, klik palet dan tombol toolbar tetap tersedia.
+- **Pola controller, bukan hook, untuk state global** (`FormRenderer`, `FormBuilder`): state ada di kelas biasa yang
+  memanggil `render()` Preact sinkron, sehingga bisa dites dan dipakai tanpa Web Component.
+- **Teks UI hanya Bahasa Indonesia, tetapi dipisah ke berkas strings** agar i18n mudah ditambahkan nanti.
+- **Operasi skema murni dan immutable di `core`** (`ops.ts`), dipakai builder dan bisa dites tanpa DOM; builder tidak
+  mengubah skema dengan cara lain.
+
+Dari rencana awal yang **tidak dikerjakan** (sengaja atau belum):
+
+- **Font tidak di-bundle.** Rencana awal menyebut font bawaan agar hasil konsisten; saat ini memakai tumpukan font
+  sistem (`--fb-font`). Akibatnya tampilan bisa sedikit berbeda antar OS. Host bisa menimpa `--fb-font`. Tes visual
+  berjalan di satu mesin sehingga tidak menangkap perbedaan ini.
+- **Tidak ada unduhan PDF langsung** (lihat alasan di atas).
+
 ## Status dan yang belum dikerjakan
 
 Selesai: core, ui-shared, renderer, print, builder (palet, kanvas, panel, editor opsi dan kondisi, undo/redo,
@@ -111,8 +142,18 @@ isolasi. `playwright.config.ts` memakai browser dari `mise run browsers` (atau `
 server di port 4173 bila sudah berjalan. Hasil/screenshot ada di `e2e/.results` (di-ignore). `e2e/builder-parity.spec.ts` membandingkan tinggi dan jarak blok kanvas builder vs renderer pada lebar konten yang
 sama.
 
-Tertunda: perapian paket untuk distribusi (lihat di atas), contoh aplikasi React dan Vue yang dijalankan sungguhan,
-dan README per paket.
+Peta jalan, berurutan menurut perkiraan kegunaannya:
+
+1. README singkat per paket (tidak bergantung pada keputusan distribusi).
+2. Perapian paket untuk distribusi, **menunggu keputusan pemilik repo** (registry privat, git, atau `.tgz`):
+   jadikan `@form-builder/core` dependensi nyata, pindahkan dependensi yang sudah di-bundle (`ui-shared`, `preact`)
+   ke `devDependencies`, buat file `.d.ts` `renderer`/`builder`/`print` hanya merujuk `core` (salin tipe `ui-shared`
+   yang dibutuhkan ke `dist`), lalu uji dengan memasang tarball hasil `pnpm pack` di proyek TypeScript sementara.
+   Percobaan `rolldown-plugin-dts` gagal karena ikut menggabungkan tipe Zod (butuh build dua tahap per paket).
+3. Menjalankan contoh React dan Vue sebagai aplikasi sungguhan (pembungkusnya baru dites di happy-dom).
+4. Memperluas tes visual: lebih banyak skema (termasuk repeater dan kondisi), serta browser lain bila perlu.
+5. Opsional: mengecilkan bundle (mis. `zod/mini`), membundel font, dan mendukung `customControls` dari komponen
+   React/Vue (saat ini harus komponen Preact).
 
 Batasan yang diketahui (juga di README): UI hanya Bahasa Indonesia; drag-drop tidak jalan di layar sentuh;
 kondisi bersarang/`not` hanya baca-saja di builder; `NumberField.unit` tersimpan tetapi belum ditampilkan;
