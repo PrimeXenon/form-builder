@@ -1,0 +1,31 @@
+{
+  "name": "@form-builder/renderer",
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@form-builder/core": "workspace:*",
+    "@form-builder/ui-shared": "workspace:*",
+    "preact": "^11.3.0"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "./dist/register.js"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/types/packages/renderer/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/packages/renderer/src/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./register": {
+      "default": "./dist/register.js"
+    }
+  }
+}
