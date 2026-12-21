@@ -9,28 +9,15 @@
       body { margin: 0; padding: 24px; font-family: Georgia, serif; font-size: 22px; color: #c00; background: #e5e7eb; }
       h2, h3, label, input, button, p, table, td, th, select, textarea, li { color: #c00 !important; font-family: Georgia, serif !important; border: 3px dashed red !important; background: yellow !important; }
       .bar { margin-bottom: 16px; font: 14px system-ui; color: #111; }
-      .grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
-      fb-builder { display: block; height: 82vh; }
-      .col h1 { font: 600 13px system-ui; text-transform: uppercase; letter-spacing: .05em; color: #374151; margin: 0 0 8px; }
-      .box { background: #fff; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.25); margin-bottom: 16px; }
-      pre { font: 12px ui-monospace, monospace; color: #111; background: #fff; padding: 12px; max-height: 40vh; overflow: auto; margin: 0; }
-      #status { font: 12px system-ui; color: #111; margin-bottom: 8px; }
+      fb-builder { display: block; height: calc(100vh - 90px); min-height: 520px; }
     </style>
   </head>
   <body>
     <div class="bar">
       <strong>Builder di halaman host dengan CSS agresif</strong> — <a href="./index.html">Renderer vs Print</a>.
-      Tambah field dari palet, klik field di kanvas, ubah di panel kanan. Hasilnya tampil langsung di sebelah kanan.
+      Tambah field dari palet, klik field di kanvas, ubah di panel kanan. Tombol Pratinjau dan JSON ada di toolbar builder.
     </div>
-    <div class="grid">
-      <fb-builder></fb-builder>
-      <div class="col">
-        <h1>Hasil di renderer</h1>
-        <div class="box"><fb-renderer no-submit></fb-renderer></div>
-        <h1>Skema JSON <span id="status"></span></h1>
-        <pre id="json"></pre>
-      </div>
-    </div>
+    <fb-builder></fb-builder>
     <script type="module" src="./builder.ts"></script>
   </body>
 </html>

@@ -74,6 +74,7 @@ window.mountParity = (schema, values) => {
   left.replaceChildren();
   const el = document.createElement('fb-renderer') as FbRendererElement;
   el.setAttribute('submit-label', 'Daftar');
+  el.setAttribute('zoom', '1'); // 100% = ukuran kertas sebenarnya, sama dengan pratinjau print di bawah
   for (const t of ['fb-change', 'fb-submit', 'fb-invalid', 'fb-schema-error']) {
     el.addEventListener(t, (e) => log(t, (e as CustomEvent).detail));
   }
@@ -83,7 +84,7 @@ window.mountParity = (schema, values) => {
   // Instance print dibuat ulang dengan memasang pratinjau di host baru.
   const host = document.createElement('div');
   right.replaceChildren(host);
-  createPrintPreview(host, { schema, values });
+  createPrintPreview(host, { schema, values, zoom: 1 });
   document.getElementById('print-btn')!.onclick = () => void printForm({ schema, values: el.values, title: 'Formulir Pendaftaran' });
 };
 

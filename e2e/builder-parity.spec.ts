@@ -1,12 +1,25 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 /**
- * Builder (kanvas) vs renderer: dengan lebar konten yang sama, tinggi dan jarak tiap blok harus sama,
+ * Builder (kanvas) vs renderer: pada kertas dan zoom yang sama, tinggi dan jarak tiap blok harus sama,
  * karena keduanya memakai FormView dan stylesheet yang sama. Lapisan seleksi builder bersifat absolut
  * sehingga tidak boleh menggeser tata letak. Skema tanpa kondisi (builder menampilkan semua field).
  */
 
 const TOLERANCE = 1.5;
+
+/** Halaman demo hanya berisi builder; renderer pembanding dipasang di bawahnya. */
+async function addRenderer(page: Page) {
+  await page.evaluate(() => {
+    const box = document.createElement('div');
+    box.style.cssText = 'width:900px;height:50vh;margin-top:16px';
+    const el = document.createElement('fb-renderer');
+    el.setAttribute('no-submit', '');
+    el.style.cssText = 'display:block;height:100%';
+    box.append(el);
+    document.body.append(box);
+  });
+}
 
 const schema = {
   schemaVersion: 1,
@@ -32,23 +45,23 @@ const schema = {
 
 interface Box { kind: string; text: string; y: number; h: number }
 
-test('builder dan renderer: tinggi dan jarak blok sama pada lebar konten yang sama', async ({ page }, info) => {
+test('builder dan renderer: tinggi dan jarak blok sama pada kertas dan zoom yang sama', async ({ page }, info) => {
   await page.setViewportSize({ width: 1800, height: 1600 }); // kanvas builder cukup lebar
   await page.goto('/builder.html');
   await page.waitForFunction(() => document.querySelector('fb-builder')?.shadowRoot?.querySelector('.fb-form'));
+  await addRenderer(page);
 
-  // Muat skema ke builder, lalu samakan lebar konten renderer dengan lebar konten kanvas builder.
+  // Keduanya lembar A4 dengan margin yang sama; pada zoom 100% lebar konten sama persis tanpa penyesuaian apa pun.
   const width = await page.evaluate((s) => {
     const builder = document.querySelector<any>('fb-builder')!;
     const renderer = document.querySelector<any>('fb-renderer')!;
     builder.schema = s;
     renderer.schema = s;
-    const w = builder.shadowRoot.querySelector('.fb-form').getBoundingClientRect().width;
-    const box = renderer.parentElement as HTMLElement;
-    box.style.cssText = `width:${w}px;padding:0;box-sizing:content-box;margin:0`;
-    return w;
+    renderer.zoom = 1;
+    builder.shadowRoot.querySelector('.fb-zoom-value').click();
+    return builder.shadowRoot.querySelector('.fb-form').getBoundingClientRect().width;
   }, schema);
-  expect(width).toBeGreaterThan(300);
+  expect(width).toBeCloseTo((180 * 96) / 25.4, 0); // A4 210 mm − 2 × 15 mm
   await page.evaluate(() => document.fonts.ready);
 
   const collect = (selector: string) =>

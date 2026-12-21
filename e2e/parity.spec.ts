@@ -14,7 +14,7 @@ interface Box { kind: string; text: string; x: number; y: number; w: number; h: 
 async function collect(page: Page, host: string): Promise<{ boxes: Box[]; repeaterIndex: number }> {
   return page.evaluate((sel) => {
     const root = document.querySelector(sel)!.shadowRoot!;
-    const container = root.querySelector<HTMLElement>('.fb-root')!;
+    const container = root.querySelector<HTMLElement>('.fb-sheet')!;
     const r = container.getBoundingClientRect();
     const cs = getComputedStyle(container);
     const ox = r.left + parseFloat(cs.paddingLeft);
