@@ -1,0 +1,31 @@
+{
+  "name": "@form-builder/vue",
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@form-builder/builder": "workspace:*",
+    "@form-builder/core": "workspace:*",
+    "@form-builder/renderer": "workspace:*"
+  },
+  "peerDependencies": {
+    "vue": "^3.4.0"
+  },
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/types/packages/vue/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/packages/vue/src/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "devDependencies": {
+    "vue": "^3.4.0"
+  }
+}
