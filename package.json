@@ -5,8 +5,9 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "pnpm -r --if-present typecheck",
-    "build": "pnpm -r --if-present build"
+    "typecheck": "pnpm -r --if-present typecheck && tsc -p e2e --noEmit",
+    "build": "pnpm -r --if-present build",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",

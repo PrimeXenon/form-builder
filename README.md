@@ -328,6 +328,7 @@ mise exec -- pnpm test         # vitest (happy-dom)
 mise exec -- pnpm typecheck    # tsc di semua paket, termasuk berkas tes
 mise exec -- pnpm build        # semua paket → packages/*/dist
 mise run browsers              # unduh Chromium untuk Playwright
+mise exec -- pnpm test:e2e     # tes visual di Chromium (kesamaan renderer vs print, isolasi)
 ```
 
 Halaman demo untuk dicoba di browser: `node_modules/.bin/vite --config e2e/vite.config.ts` lalu buka
@@ -359,4 +360,4 @@ examples/            contoh embed
 - Setiap paket membawa dependensinya sendiri (Preact, Zod) demi isolasi, sehingga memakai beberapa paket sekaligus
   menambah ukuran halaman. Ukuran kira-kira: renderer ±167 kB (gzip ±42), print ±162 kB (±41), builder ±231 kB (±58).
 - Hasil cetak memakai dialog cetak browser; tidak ada unduhan PDF langsung.
-- Tes visual lintas-browser belum ada; tampilan baru diperiksa manual di Chromium.
+- Tes visual hanya berjalan di Chromium (renderer vs print); builder belum tercakup, dan Firefox/Safari belum diuji.
