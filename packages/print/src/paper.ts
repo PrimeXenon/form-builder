@@ -1,32 +1,10 @@
-export type PaperSize = 'A4' | 'A5' | 'Letter' | 'Legal';
-export type Orientation = 'portrait' | 'landscape';
+import { pageSize, type Orientation, type PageSettings, type PaperSize } from '@form-builder/core';
 
-/** Ukuran kertas (lebar × tinggi, mm, portrait). */
-const PAPER_MM: Record<PaperSize, readonly [number, number]> = {
-  A4: [210, 297],
-  A5: [148, 210],
-  Letter: [215.9, 279.4],
-  Legal: [215.9, 355.6],
-};
+// Daftar kertas dan ukurannya ada di core (disimpan di skema, dipakai builder/renderer/print).
+export { pageSize, type Orientation, type PaperSize };
 
-export interface PageOptions {
-  paper?: PaperSize;
-  orientation?: Orientation;
-  /** Margin kertas, dalam mm. */
-  marginMm?: number;
-}
-
-export const DEFAULT_PAGE = { paper: 'A4', orientation: 'portrait', marginMm: 15 } as const;
-
-export function pageSize(opts: PageOptions): { width: number; height: number; margin: number } {
-  const [w, h] = PAPER_MM[opts.paper ?? DEFAULT_PAGE.paper];
-  const landscape = (opts.orientation ?? DEFAULT_PAGE.orientation) === 'landscape';
-  return {
-    width: landscape ? h : w,
-    height: landscape ? w : h,
-    margin: opts.marginMm ?? DEFAULT_PAGE.marginMm,
-  };
-}
+/** Opsi kertas saat mencetak; nilai yang diisi menimpa `page` pada skema. */
+export type PageOptions = Partial<PageSettings>;
 
 /** Aturan `@page` untuk dokumen cetak. */
 export function pageCss(opts: PageOptions): string {

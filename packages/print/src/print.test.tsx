@@ -123,19 +123,60 @@ describe('renderPrintDocument', () => {
   });
 });
 
+describe('kertas dari skema', () => {
+  const css = (doc: Document) => doc.head.querySelector('style')!.textContent!;
+
+  it('dokumen cetak memakai `page` pada skema', () => {
+    const doc = freshDoc();
+    renderPrintDocument(doc, { schema: { ...schema, page: { paper: 'F4', orientation: 'landscape', marginMm: 10 } } });
+    expect(css(doc)).toContain('@page { size: 330mm 215mm; margin: 10mm; }');
+  });
+
+  it('kertas di skema yang tidak dikenal memakai A4', () => {
+    const doc = freshDoc();
+    const r = renderPrintDocument(doc, { schema: { ...schema, page: { paper: 'A0', orientation: 'landscape', marginMm: 10 } } });
+    expect(r.ok).toBe(true);
+    expect(css(doc)).toContain('@page { size: 297mm 210mm; margin: 10mm; }');
+  });
+
+  it('opsi pemanggil menimpa skema; yang tidak diisi tetap dari skema', () => {
+    const doc = freshDoc();
+    renderPrintDocument(doc, { schema: { ...schema, page: { paper: 'F4', marginMm: 10 } }, paper: 'A5' });
+    expect(css(doc)).toContain('@page { size: 148mm 210mm; margin: 10mm; }');
+  });
+});
+
 describe('createPrintPreview', () => {
-  it('merender di shadow root dengan lebar kertas dan tidak menyentuh halaman host', () => {
+  it('merender di shadow root sebagai lembar kertas bergaya PDF viewer dan tidak menyentuh halaman host', () => {
     const headBefore = document.head.innerHTML;
     const host = document.createElement('div');
     document.body.append(host);
-    const preview = createPrintPreview(host, { schema, values, marginMm: 20 });
-    const page = host.shadowRoot!.querySelector<HTMLElement>('.fb-print-page')!;
-    expect(page.style.width).toBe('210mm');
-    expect(page.style.padding).toBe('20mm');
+    const preview = createPrintPreview(host, { schema, values, marginMm: 20, zoom: 1 });
+    const sheet = host.shadowRoot!.querySelector<HTMLElement>('.fb-sheet')!;
+    expect(sheet.style.width).toBe('210mm');
+    expect(sheet.style.padding).toBe('20mm');
+    expect(sheet.style.minHeight).toBe('297mm');
     expect(host.shadowRoot!.querySelector('#fb-nama')?.textContent).toBe('Budi Santoso');
+    expect(host.shadowRoot!.querySelector('.fb-zoombar')).not.toBeNull();
     expect(document.head.innerHTML).toBe(headBefore);
     expect(host.children).toHaveLength(0);
-    preview.update({ schema, values, paper: 'A5' });
-    expect(page.style.width).toBe('148mm');
+    preview.update({ schema, values, paper: 'A5', zoom: 1 });
+    expect(host.shadowRoot!.querySelector<HTMLElement>('.fb-sheet')!.style.width).toBe('148mm');
+  });
+
+  it('toolbar zoom memperbesar dan memperkecil lembar', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    createPrintPreview(host, { schema, values, zoom: 1 });
+    const root = host.shadowRoot!;
+    const btn = (label: string) => root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+    const zoomOf = () => root.querySelector<HTMLElement>('.fb-sheet')!.style.zoom;
+    expect(zoomOf()).toBe('1');
+    btn('Perbesar').click();
+    expect(zoomOf()).toBe('1.25');
+    btn('Perkecil').click();
+    btn('Perkecil').click();
+    expect(zoomOf()).toBe('0.75');
+    expect(root.querySelector('.fb-zoom-value')!.textContent).toBe('75%');
   });
 });

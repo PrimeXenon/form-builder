@@ -2,16 +2,19 @@ import { render } from 'preact';
 import { parseFormDefinition, type FormDefinition, type Issue, type Values } from '@form-builder/core';
 import {
   FormView,
+  PaperViewer,
   SchemaError,
   adoptCss,
   defaultStrings,
   documentCss,
   formCss,
+  viewerCss,
   type CustomControls,
   type Strings,
+  type Zoom,
 } from '@form-builder/ui-shared';
-import { pageCss, pageSize, type PageOptions } from './paper.js';
-import { previewCss, printCss } from './styles.js';
+import { pageCss, type PageOptions } from './paper.js';
+import { printCss } from './styles.js';
 
 export interface PrintOptions extends PageOptions {
   schema: unknown;
@@ -20,9 +23,20 @@ export interface PrintOptions extends PageOptions {
   title?: string;
   customControls?: CustomControls;
   strings?: Strings;
+  /** Hanya untuk `createPrintPreview`: 1 = 100% (ukuran kertas sebenarnya), `'fit'` (bawaan) = pas lebar. */
+  zoom?: Zoom;
 }
 
 export type RenderResult = { ok: true; form: FormDefinition } | { ok: false; issues: Issue[] };
+
+/** Kertas = `page` pada skema, ditimpa opsi yang diisi pemanggil. */
+function pageOf(options: PrintOptions, form?: FormDefinition): PageOptions {
+  const own: PageOptions = {};
+  if (options.paper) own.paper = options.paper;
+  if (options.orientation) own.orientation = options.orientation;
+  if (options.marginMm !== undefined) own.marginMm = options.marginMm;
+  return { ...form?.page, ...own };
+}
 
 function view(options: PrintOptions): { node: preact.VNode; result: RenderResult } {
   const strings = options.strings ?? defaultStrings;
@@ -52,15 +66,16 @@ export function renderPrintDocument(doc: Document, options: PrintOptions): Rende
   doc.title = options.title ?? '';
   doc.documentElement.lang = 'id';
 
+  const { node, result } = view(options);
+
   const style = doc.createElement('style');
-  style.textContent = [pageCss(options), documentCss, printCss].join('\n');
+  style.textContent = [pageCss(pageOf(options, result.ok ? result.form : undefined)), documentCss, printCss].join('\n');
   doc.head.append(style);
 
   const mount = doc.createElement('div');
   mount.className = 'fb-root fb-print';
   doc.body.append(mount);
 
-  const { node, result } = view(options);
   render(node, mount);
   return result;
 }
@@ -119,24 +134,43 @@ export interface PrintPreview {
 }
 
 /**
- * Pratinjau layar dari hasil cetak: lebar kertas sebenarnya di dalam Shadow DOM.
- * Dipakai untuk membandingkan tampilan renderer dan print.
+ * Pratinjau layar dari hasil cetak di dalam Shadow DOM: tampilan PDF viewer yang sama dengan renderer
+ * (lembar kertas dengan zoom). Dipakai untuk membandingkan tampilan renderer dan print.
  */
 export function createPrintPreview(host: HTMLElement, options: PrintOptions): PrintPreview {
   const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
-  adoptCss(root, [formCss, printCss, previewCss].join('\n'));
-  const page = document.createElement('div');
-  page.className = 'fb-root fb-print-page';
-  root.append(page);
+  adoptCss(root, [formCss, printCss, viewerCss].join('\n'));
+  const mount = document.createElement('div');
+  mount.className = 'fb-root fb-print-page';
+  root.append(mount);
 
-  const update = (opts: PrintOptions): RenderResult => {
-    const { width, margin } = pageSize(opts);
-    page.style.width = `${width}mm`;
-    page.style.padding = `${margin}mm`;
-    const { node, result } = view(opts);
-    render(node, page);
+  let zoom: Zoom = options.zoom ?? 'fit';
+  let current = options;
+
+  const draw = (): RenderResult => {
+    const { node, result } = view(current);
+    render(
+      <PaperViewer
+        page={pageOf(current, result.ok ? result.form : undefined)}
+        zoom={zoom}
+        strings={current.strings}
+        onZoom={(z) => {
+          zoom = z;
+          draw();
+        }}
+      >
+        {node}
+      </PaperViewer>,
+      mount,
+    );
     return result;
   };
-  update(options);
-  return { update, destroy: () => render(null, page) };
+
+  const update = (opts: PrintOptions): RenderResult => {
+    current = opts;
+    if (opts.zoom !== undefined) zoom = opts.zoom;
+    return draw();
+  };
+  draw();
+  return { update, destroy: () => render(null, mount) };
 }

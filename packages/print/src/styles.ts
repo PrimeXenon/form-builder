@@ -11,12 +11,3 @@ html, body { margin: 0; padding: 0; background: #fff; }
   .fb-table-wrap { overflow: visible; }
 }
 `;
-
-/** Pratinjau kertas di layar: lebar kertas sebenarnya dengan bayangan. */
-export const previewCss = /* css */ `
-.fb-print-page {
-  margin: 0 auto;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-}
-`;
