@@ -144,7 +144,7 @@ Dari rencana awal yang **tidak dikerjakan** (sengaja atau belum):
 ## Status dan yang belum dikerjakan
 
 Selesai: core, ui-shared, renderer, print, builder (palet, kanvas, panel, editor opsi dan kondisi, undo/redo,
-pratinjau, impor/ekspor JSON, drag-drop), pembungkus React dan Vue, contoh HTML polos, README.
+pratinjau, impor/ekspor JSON, drag-drop), pembungkus React dan Vue, contoh HTML polos, README utama dan README per paket.
 
 Tes e2e (`e2e/parity.spec.ts`) membandingkan posisi/lebar blok renderer vs print dalam toleransi 1,5px dan memeriksa
 isolasi. `playwright.config.ts` memakai browser dari `mise run browsers` (atau `CHROMIUM_PATH`) dan memakai ulang dev
@@ -153,18 +153,17 @@ sama.
 
 Peta jalan, berurutan menurut perkiraan kegunaannya:
 
-1. README singkat per paket (tidak bergantung pada keputusan distribusi).
-2. Perapian paket untuk distribusi, **menunggu keputusan pemilik repo** (registry privat, git, atau `.tgz`):
+1. Perapian paket untuk distribusi, **menunggu keputusan pemilik repo** (registry privat, git, atau `.tgz`):
    jadikan `@form-builder/core` dependensi nyata, pindahkan dependensi yang sudah di-bundle (`ui-shared`, `preact`)
    ke `devDependencies`, buat file `.d.ts` `renderer`/`builder`/`print` hanya merujuk `core` (salin tipe `ui-shared`
    yang dibutuhkan ke `dist`), lalu uji dengan memasang tarball hasil `pnpm pack` di proyek TypeScript sementara.
    Percobaan `rolldown-plugin-dts` gagal karena ikut menggabungkan tipe Zod (butuh build dua tahap per paket).
-3. Menjalankan contoh React dan Vue sebagai aplikasi sungguhan (pembungkusnya baru dites di happy-dom).
-4. Memperluas tes visual: lebih banyak skema (termasuk repeater dan kondisi), serta browser lain bila perlu.
-5. Host dengan CSP ketat: pertimbangkan `z.config({ jitless: true })` di `core` agar Zod tidak menguji `new Function`
+2. Menjalankan contoh React dan Vue sebagai aplikasi sungguhan (pembungkusnya baru dites di happy-dom).
+3. Memperluas tes visual: lebih banyak skema (termasuk repeater dan kondisi), serta browser lain bila perlu.
+4. Host dengan CSP ketat: pertimbangkan `z.config({ jitless: true })` di `core` agar Zod tidak menguji `new Function`
    (dan menguji perilakunya di halaman ber-CSP sungguhan). Uji juga pembungkus dengan React 18 dan Vue 3.4 (saat ini
    hanya React 19 dan Vue 3.5 yang dites, padahal peer dependency mengizinkan rentang lebih lebar).
-6. Opsional: mengecilkan bundle (mis. `zod/mini`), membundel font, dan mendukung `customControls` dari komponen
+5. Opsional: mengecilkan bundle (mis. `zod/mini`), membundel font, dan mendukung `customControls` dari komponen
    React/Vue (saat ini harus komponen Preact).
 
 Batasan yang diketahui (juga di README): UI hanya Bahasa Indonesia; drag-drop tidak jalan di layar sentuh;
