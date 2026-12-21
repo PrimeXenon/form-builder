@@ -10,3 +10,7 @@ run = "pnpm install"
 [tasks.browsers]
 description = "Install Playwright browsers (for visual regression tests)"
 run = "playwright install chromium"
+
+[tasks.demo]
+description = "Jalankan demo di browser (renderer vs print di /, builder di /builder.html)"
+run = "pnpm demo"
