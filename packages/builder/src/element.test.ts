@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
+import { parseFormDefinition } from '@form-builder/core';
 import { defineBuilder, type FbBuilderElement } from './index.js';
 
 defineBuilder();
@@ -26,8 +27,10 @@ function mountEl(schema?: unknown): { el: FbBuilderElement; changes: any[]; sele
   return { el, changes, selects };
 }
 
-const q = <T extends Element = HTMLElement>(el: HTMLElement, sel: string) => el.shadowRoot!.querySelector<T>(sel);
-const qa = <T extends Element = HTMLElement>(el: HTMLElement, sel: string) => [...el.shadowRoot!.querySelectorAll<T>(sel)];
+/** Cari di shadow root bila `el` adalah host; selain itu cari di dalam `el` sendiri. */
+const scope = (el: HTMLElement): ParentNode => el.shadowRoot ?? el;
+const q = <T extends Element = HTMLElement>(el: HTMLElement, sel: string) => scope(el).querySelector<T>(sel);
+const qa = <T extends Element = HTMLElement>(el: HTMLElement, sel: string) => [...scope(el).querySelectorAll<T>(sel)];
 const palette = (el: HTMLElement, type: string) => q<HTMLButtonElement>(el, `.fbb-palette-item[data-type="${type}"]`)!;
 const hit = (el: HTMLElement, label: string) => qa(el, '.fbb-hit').find((h) => h.getAttribute('aria-label') === `Pilih field ${label}`)!;
 const type = (input: HTMLInputElement | HTMLTextAreaElement, value: string) => {
@@ -281,3 +284,222 @@ describe('<fb-builder>', () => {
     expect(parseFormDefinition(el.getSchema()).success).toBe(true);
   });
 });
+
+const change = (sel: HTMLSelectElement, value: string) => {
+  sel.value = value;
+  sel.dispatchEvent(new Event('change', { bubbles: true }));
+};
+const byLabel = <T extends Element = HTMLElement>(el: HTMLElement, label: string) => qa<T>(el, `[aria-label="${label}"]`);
+const field = (el: FbBuilderElement, id: string) => el.getSchema()!.fields.find((f) => f.id === id) as any;
+
+describe('editor opsi', () => {
+  it('menampilkan opsi bawaan; mengubah label ikut mengubah nilai selama masih mengikuti label', () => {
+    const { el } = mountEl();
+    palette(el, 'select').click();
+    expect(byLabel<HTMLInputElement>(el, 'Label opsi 1')[0]!.value).toBe('Opsi 1');
+    type(byLabel<HTMLInputElement>(el, 'Label opsi 1')[0]!, 'Ya');
+    expect(field(el, 'pilihan_1').options[0]).toEqual({ value: 'ya', label: 'Ya' });
+    // label yang sama pada opsi lain → nilai diberi akhiran agar unik
+    type(byLabel<HTMLInputElement>(el, 'Label opsi 2')[0]!, 'Ya');
+    expect(field(el, 'pilihan_1').options[1]).toEqual({ value: 'ya_2', label: 'Ya' });
+    expect(parseFormDefinition(el.getSchema()).success).toBe(true);
+  });
+
+  it('nilai yang sudah diubah manual tidak lagi mengikuti label', async () => {
+    const { el } = mountEl();
+    palette(el, 'select').click();
+    type(q<HTMLInputElement>(el, '#fbp-optval-0')!, 'kustom');
+    await flush();
+    q<HTMLInputElement>(el, '#fbp-optval-0')!.dispatchEvent(new Event('blur'));
+    await flush();
+    expect(field(el, 'pilihan_1').options[0].value).toBe('kustom');
+    type(byLabel<HTMLInputElement>(el, 'Label opsi 1')[0]!, 'Baru');
+    expect(field(el, 'pilihan_1').options[0]).toEqual({ value: 'kustom', label: 'Baru' });
+  });
+
+  it('nilai opsi bentrok atau kosong ditolak dengan pesan', async () => {
+    const { el } = mountEl();
+    palette(el, 'select').click();
+    type(q<HTMLInputElement>(el, '#fbp-optval-0')!, 'opsi_2');
+    await flush();
+    q<HTMLInputElement>(el, '#fbp-optval-0')!.dispatchEvent(new Event('blur'));
+    await flush();
+    expect(q(el, '#fbp-optval-0-err')?.textContent).toContain('"opsi_2"');
+    expect(field(el, 'pilihan_1').options[0].value).toBe('opsi_1');
+    type(q<HTMLInputElement>(el, '#fbp-optval-0')!, '');
+    await flush();
+    q<HTMLInputElement>(el, '#fbp-optval-0')!.dispatchEvent(new Event('blur'));
+    await flush();
+    expect(q(el, '#fbp-optval-0-err')?.textContent).toContain('kosong');
+  });
+
+  it('mengganti nilai opsi memperbarui kondisi yang membandingkannya', async () => {
+    const { el } = mountEl(withReference);
+    hit(el, 'Status').click();
+    type(q<HTMLInputElement>(el, '#fbp-optval-0')!, 'aktif');
+    await flush();
+    q<HTMLInputElement>(el, '#fbp-optval-0')!.dispatchEvent(new Event('blur'));
+    await flush();
+    expect(field(el, 'pasangan').visibleWhen).toEqual({ op: 'eq', field: 'status', value: 'aktif' });
+  });
+
+  it('tambah, urutkan, dan hapus opsi; opsi terakhir tidak bisa dihapus', () => {
+    const { el } = mountEl();
+    palette(el, 'select').click();
+    button(el, 'Tambah opsi').click();
+    expect(field(el, 'pilihan_1').options.map((o: any) => o.value)).toEqual(['opsi_1', 'opsi_2', 'opsi_3']);
+    byLabel<HTMLButtonElement>(el, 'Turun')
+      .filter((b) => b.closest('.fbb-option'))[0]!
+      .click();
+    expect(field(el, 'pilihan_1').options.map((o: any) => o.value)).toEqual(['opsi_2', 'opsi_1', 'opsi_3']);
+    qa<HTMLButtonElement>(el, '.fbb-option [aria-label="Hapus"]')[0]!.click();
+    qa<HTMLButtonElement>(el, '.fbb-option [aria-label="Hapus"]')[0]!.click();
+    expect(field(el, 'pilihan_1').options).toHaveLength(1);
+    expect(qa<HTMLButtonElement>(el, '.fbb-option [aria-label="Hapus"]')[0]!.disabled).toBe(true);
+  });
+
+  it('kolom tabel bertipe pilihan juga punya editor opsi', () => {
+    const { el } = mountEl({ schemaVersion: 1, title: 'T', fields: [{ type: 'repeater', id: 'r', label: 'R', columns: [{ type: 'select', id: 'k', label: 'K', options: [{ value: 'a', label: 'A' }] }] }] });
+    hit(el, 'R').click();
+    button(el, 'K').click();
+    expect(byLabel(el, 'Label opsi 1')).toHaveLength(1);
+  });
+});
+
+describe('editor kondisi', () => {
+  const conds = (el: HTMLElement) => qa(el, '.fbb-cond');
+
+  it('menampilkan kondisi yang ada sebagai aturan yang bisa diedit', () => {
+    const { el } = mountEl(withReference);
+    hit(el, 'Pasangan').click();
+    const visible = conds(el)[0]!;
+    expect((visible.querySelector('[aria-label="Field"]') as HTMLSelectElement).value).toBe('status');
+    const op = visible.querySelector('[aria-label="Operator"]') as HTMLSelectElement;
+    expect(op.selectedOptions[0]?.textContent).toBe('adalah');
+    expect((visible.querySelector('[aria-label="Nilai"]') as HTMLSelectElement).value).toBe('a');
+  });
+
+  it('field tanpa kondisi: "Selalu tampil"; menambah kondisi membuat aturan bawaan', () => {
+    const { el } = mountEl(withReference);
+    hit(el, 'Status').click();
+    expect(conds(el)[0]!.textContent).toContain('Selalu tampil');
+    // Status tidak boleh merujuk dirinya: kandidat pertama adalah field lain
+    button(conds(el)[0]!, 'Tambah kondisi').click();
+    const rule = field(el, 'status').visibleWhen;
+    expect(rule.field).toBe('pasangan');
+    expect(rule.op).toBe('eq');
+  });
+
+  it('mengubah field, operator, dan nilai', () => {
+    const { el } = mountEl(withReference);
+    hit(el, 'Pasangan').click();
+    const visible = () => conds(el)[0]!;
+    // ganti operator → in (memunculkan daftar centang)
+    change(visible().querySelector('[aria-label="Operator"]') as HTMLSelectElement, 'in');
+    expect(field(el, 'pasangan').visibleWhen).toEqual({ op: 'in', field: 'status', values: ['a'] });
+    expect(visible().querySelectorAll('input[type="checkbox"]')).toHaveLength(1);
+    // ganti operator → empty (nilai hilang)
+    change(visible().querySelector('[aria-label="Operator"]') as HTMLSelectElement, 'empty');
+    expect(field(el, 'pasangan').visibleWhen).toEqual({ op: 'empty', field: 'status' });
+    expect(visible().querySelector('[aria-label="Nilai"]')).toBeNull();
+  });
+
+  it('operator menyesuaikan tipe field yang dirujuk (angka vs teks vs checkbox)', () => {
+    const { el } = mountEl({
+      schemaVersion: 1,
+      title: 'T',
+      fields: [
+        { type: 'number', id: 'umur', label: 'Umur' },
+        { type: 'text', id: 'nama', label: 'Nama' },
+        { type: 'checkbox', id: 'setuju', label: 'Setuju' },
+        { type: 'text', id: 'target', label: 'Target' },
+      ],
+    });
+    hit(el, 'Target').click();
+    button(conds(el)[0]!, 'Tambah kondisi').click();
+    const sel = () => conds(el)[0]!.querySelector('[aria-label="Field"]') as HTMLSelectElement;
+    const ops = () => [...(conds(el)[0]!.querySelector('[aria-label="Operator"]') as HTMLSelectElement).options].map((o) => o.textContent);
+    change(sel(), 'umur');
+    expect(ops()).toContain('lebih dari');
+    expect(field(el, 'target').visibleWhen).toEqual({ op: 'eq', field: 'umur', value: 0 });
+    change(sel(), 'nama');
+    expect(ops()).toContain('mengandung');
+    expect(ops()).not.toContain('lebih dari');
+    change(sel(), 'setuju');
+    expect(ops()).toEqual(['dicentang', 'tidak dicentang']);
+    expect(field(el, 'target').visibleWhen).toEqual({ op: 'eq', field: 'setuju', value: true });
+    expect(conds(el)[0]!.querySelector('[aria-label="Nilai"]')).toBeNull();
+  });
+
+  it('dua aturan memunculkan pilihan semua/salah satu; menghapus aturan menyederhanakan skema', () => {
+    const { el } = mountEl(withReference);
+    hit(el, 'Pasangan').click();
+    button(conds(el)[0]!, 'Tambah kondisi').click();
+    expect(field(el, 'pasangan').visibleWhen).toMatchObject({ op: 'and', conditions: [{ field: 'status' }, { field: 'status' }] });
+    // aturan baru memakai kandidat pertama sebagai bawaan
+    change(conds(el)[0]!.querySelector('[aria-label="Syarat yang harus dipenuhi"]') as HTMLSelectElement, 'or');
+    expect(field(el, 'pasangan').visibleWhen.op).toBe('or');
+    byLabel<HTMLButtonElement>(conds(el)[0]!, 'Hapus syarat')[1]!.click();
+    expect(field(el, 'pasangan').visibleWhen).toEqual({ op: 'eq', field: 'status', value: 'a' });
+    byLabel<HTMLButtonElement>(conds(el)[0]!, 'Hapus syarat')[0]!.click();
+    expect('visibleWhen' in field(el, 'pasangan')).toBe(false);
+  });
+
+  it('wajib diisi jika: editor terpisah; section tidak punya', () => {
+    const { el } = mountEl(withReference);
+    hit(el, 'Pasangan').click();
+    expect(conds(el)).toHaveLength(2);
+    button(conds(el)[1]!, 'Tambah kondisi').click();
+    expect(field(el, 'pasangan').requiredWhen).toBeDefined();
+    hit(el, 'Bagian').click();
+    expect(conds(el)).toHaveLength(1);
+  });
+
+  it('tanpa kandidat, tombol tambah dinonaktifkan', () => {
+    const { el } = mountEl();
+    palette(el, 'text').click();
+    expect(button(conds(el)[0]!, 'Tambah kondisi').disabled).toBe(true);
+  });
+
+  it('kondisi bersarang/not tidak bisa diedit dan hanya bisa dihapus', () => {
+    const { el } = mountEl({
+      schemaVersion: 1,
+      title: 'T',
+      fields: [
+        { type: 'text', id: 'a', label: 'A' },
+        { type: 'text', id: 'b', label: 'B', visibleWhen: { op: 'not', condition: { op: 'empty', field: 'a' } } },
+      ],
+    });
+    hit(el, 'B').click();
+    expect(conds(el)[0]!.textContent).toContain('belum bisa diedit');
+    expect(conds(el)[0]!.querySelector('[aria-label="Field"]')).toBeNull();
+    button(conds(el)[0]!, 'Hapus kondisi').click();
+    expect('visibleWhen' in field(el, 'b')).toBe(false);
+  });
+
+  it('kondisi pada kolom tabel menawarkan kolom saudara', () => {
+    const { el } = mountEl(withReference);
+    hit(el, 'Barang').click();
+    button(el, 'Qty').click();
+    const ref = conds(el)[0]!.querySelector('[aria-label="Field"]') as HTMLSelectElement;
+    expect(ref.value).toBe('nama');
+    expect([...ref.options].map((o) => o.value)).toEqual(expect.arrayContaining(['nama', 'status', 'pasangan']));
+  });
+
+  it('nilai yang sudah tidak ada di opsi ditandai, bukan diam-diam diganti', () => {
+    const { el } = mountEl({
+      schemaVersion: 1,
+      title: 'T',
+      fields: [
+        { type: 'select', id: 's', label: 'S', options: [{ value: 'a', label: 'A' }] },
+        { type: 'text', id: 't', label: 'T', visibleWhen: { op: 'eq', field: 's', value: 'hilang' } },
+      ],
+    });
+    hit(el, 'T').click();
+    const value = conds(el)[0]!.querySelector('[aria-label="Nilai"]') as HTMLSelectElement;
+    expect(value.value).toBe('hilang');
+    expect(value.selectedOptions[0]?.textContent).toBe('hilang (tidak ada)');
+    expect(field(el, 't').visibleWhen.value).toBe('hilang');
+  });
+});
+

@@ -1,6 +1,8 @@
-import { findField, type FieldAddress, type FieldPatch, type FieldType } from '@form-builder/core';
+import { conditionCandidates, findField, type FieldAddress, type FieldPatch, type FieldType } from '@form-builder/core';
 import { useState } from 'preact/hooks';
 import type { Actions, BuilderState } from './controller.js';
+import { ConditionEditor } from './ConditionEditor.js';
+import { OptionsEditor } from './OptionsEditor.js';
 import { CheckRow, DateRow, IdRow, NumberRow, TextRow } from './props.js';
 import { strings } from './strings.js';
 import { addressKey, sameAddress } from './target.js';
@@ -14,6 +16,31 @@ function FormPanel({ state, actions }: { state: BuilderState; actions: Actions }
       <TextRow id="fbp-title" label={strings.title} value={state.form.title} onInput={(title) => actions.setMeta({ title })} />
       <TextRow id="fbp-desc" label={strings.description} multiline value={state.form.description} onInput={(description) => actions.setMeta({ description })} />
     </section>
+  );
+}
+
+function ConditionSection({ field, address, state, actions }: { field: any; address: FieldAddress; state: BuilderState; actions: Actions }) {
+  const candidates = conditionCandidates(state.form, address);
+  return (
+    <div class="fbb-group">
+      <h4 class="fbb-heading">{strings.conditions}</h4>
+      <ConditionEditor
+        title={strings.showWhen}
+        emptyText={strings.alwaysShown}
+        value={field.visibleWhen}
+        candidates={candidates}
+        onChange={(visibleWhen) => actions.update(address, { visibleWhen })}
+      />
+      {field.type !== 'section' && (
+        <ConditionEditor
+          title={strings.requiredWhen}
+          emptyText={strings.neverRequiredByRule}
+          value={field.requiredWhen}
+          candidates={candidates}
+          onChange={(requiredWhen) => actions.update(address, { requiredWhen })}
+        />
+      )}
+    </div>
   );
 }
 
@@ -123,7 +150,12 @@ function FieldPanel({ field, address, state, actions }: { field: any; address: F
           <DateRow id="fbp-max" label={strings.max} value={field.max} onInput={(max) => set({ max })} />
         </>
       )}
-      {type === 'select' && <CheckRow id="fbp-multiple" label={strings.multiple} value={field.multiple} onInput={(multiple) => set({ multiple })} />}
+      {type === 'select' && (
+        <>
+          <CheckRow id="fbp-multiple" label={strings.multiple} value={field.multiple} onInput={(multiple) => set({ multiple })} />
+          <OptionsEditor field={field} address={address} actions={actions} />
+        </>
+      )}
       {type === 'repeater' && (
         <>
           <NumberRow id="fbp-minrows" label={strings.minRows} min={0} value={field.minRows} onInput={(minRows) => set({ minRows })} />
@@ -131,6 +163,7 @@ function FieldPanel({ field, address, state, actions }: { field: any; address: F
           <ColumnsEditor table={field} state={state} actions={actions} />
         </>
       )}
+      <ConditionSection field={field} address={address} state={state} actions={actions} />
     </section>
   );
 }

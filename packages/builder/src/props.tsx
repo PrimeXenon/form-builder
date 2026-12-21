@@ -25,25 +25,32 @@ export function TextRow(p: { label: string; value: string | undefined; onInput: 
   );
 }
 
-/** Input angka opsional: kosong → `undefined`. Nilai disinkronkan manual agar ketikan seperti "1." tidak terhapus. */
-export function NumberRow(p: { label: string; value: number | undefined; onInput: (v: number | undefined) => void; id: string; min?: number }) {
+/** Input angka: kosong → `undefined`. Nilai disinkronkan manual agar ketikan seperti "1." tidak terhapus. */
+export function NumInput(p: { value: number | undefined; onInput: (v: number | undefined) => void; id?: string; min?: number; ariaLabel?: string }) {
   const want = p.value === undefined ? '' : String(p.value);
   return (
+    <input
+      class="fb-input"
+      id={p.id}
+      type="number"
+      min={p.min}
+      aria-label={p.ariaLabel}
+      ref={(el) => {
+        if (el && el.value !== want && !(el.value !== '' && Number(el.value) === p.value)) el.value = want;
+      }}
+      onInput={(e) => {
+        const raw = e.currentTarget.value;
+        const n = Number(raw);
+        p.onInput(raw === '' || Number.isNaN(n) ? undefined : n);
+      }}
+    />
+  );
+}
+
+export function NumberRow(p: { label: string; value: number | undefined; onInput: (v: number | undefined) => void; id: string; min?: number }) {
+  return (
     <Row label={p.label} id={p.id}>
-      <input
-        class="fb-input"
-        id={p.id}
-        type="number"
-        min={p.min}
-        ref={(el) => {
-          if (el && el.value !== want && !(el.value !== '' && Number(el.value) === p.value)) el.value = want;
-        }}
-        onInput={(e) => {
-          const raw = e.currentTarget.value;
-          const n = Number(raw);
-          p.onInput(raw === '' || Number.isNaN(n) ? undefined : n);
-        }}
-      />
+      <NumInput id={p.id} min={p.min} value={p.value} onInput={p.onInput} />
     </Row>
   );
 }
@@ -67,8 +74,11 @@ export function CheckRow(p: { label: string; value: boolean | undefined; onInput
   );
 }
 
-/** Input id: ditulis ke draf dulu, lalu diterapkan saat Enter atau blur. Pesan error ditampilkan bila ditolak. */
-export function IdRow(p: { label: string; hint: string; value: string; onCommit: (v: string) => string | undefined; id: string }) {
+/**
+ * Input teks dengan draf: perubahan baru diterapkan saat Enter atau blur; Escape membatalkan.
+ * Bila `onCommit` mengembalikan pesan, pesan itu ditampilkan dan nilai lama tetap dipakai.
+ */
+export function CommitInput(p: { value: string; onCommit: (v: string) => string | undefined; id: string; ariaLabel?: string }) {
   const [draft, setDraft] = useState(p.value);
   const [error, setError] = useState<string | undefined>();
   const commit = () => {
@@ -76,12 +86,13 @@ export function IdRow(p: { label: string; hint: string; value: string; onCommit:
     setError(p.onCommit(draft));
   };
   return (
-    <Row label={p.label} id={p.id} hint={p.hint}>
+    <>
       <input
         class="fb-input"
         id={p.id}
         type="text"
         value={draft}
+        aria-label={p.ariaLabel}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={error ? `${p.id}-err` : undefined}
         onInput={(e) => setDraft(e.currentTarget.value)}
@@ -102,6 +113,14 @@ export function IdRow(p: { label: string; hint: string; value: string; onCommit:
           {error}
         </p>
       )}
+    </>
+  );
+}
+
+export function IdRow(p: { label: string; hint: string; value: string; onCommit: (v: string) => string | undefined; id: string }) {
+  return (
+    <Row label={p.label} id={p.id} hint={p.hint}>
+      <CommitInput id={p.id} value={p.value} onCommit={p.onCommit} />
     </Row>
   );
 }

@@ -74,6 +74,23 @@ export const builderCss = /* css */ `
 .fbb-col .fb-btn { min-height: 30px; padding: 2px 8px; }
 .fbb-col-name { flex: 1; min-width: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 
+.fbb-subheading { margin: 0; font-size: 13px; font-weight: 600; }
+.fbb-options, .fbb-rules { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.fbb-option { display: flex; flex-direction: column; gap: 4px; }
+.fbb-option .fbb-col .fb-input { flex: 1; min-width: 0; }
+.fbb-cond { display: flex; flex-direction: column; gap: 8px; }
+.fbb-rule {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 32px 8px 8px;
+  background: var(--fb-color-bg-subtle);
+  border: 1px solid var(--fb-color-border);
+  border-radius: var(--fb-radius);
+}
+.fbb-rule-remove { position: absolute; top: 6px; right: 6px; min-height: 24px !important; padding: 0 6px !important; }
+
 .fbb-issues { padding: 10px; color: var(--fb-color-danger); background: #fef2f2; border: 1px solid #fecaca; border-radius: var(--fb-radius); }
 .fbb-issues ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; }
 `;

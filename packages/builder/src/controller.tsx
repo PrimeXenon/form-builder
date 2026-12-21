@@ -11,6 +11,7 @@ import {
   renameField,
   shiftField,
   updateField,
+  updateOption,
   type FieldAddress,
   type FieldPatch,
   type FieldType,
@@ -48,6 +49,8 @@ export interface Actions {
   update(address: FieldAddress, patch: FieldPatch): void;
   /** Mengembalikan pesan error bila id ditolak. */
   rename(address: FieldAddress, newId: string): string | undefined;
+  /** Ubah label/nilai opsi field pilihan; mengembalikan pesan error bila ditolak. */
+  updateOption(address: FieldAddress, value: string, patch: { label?: string; value?: string }): string | undefined;
   setMeta(patch: { title?: string; description?: string }): void;
 }
 
@@ -198,6 +201,17 @@ export class FormBuilder {
         const renamed: FieldAddress = typeof address === 'string' ? newId : { id: newId, parent: address.parent };
         // Mengganti id tabel/section tidak mengubah alamat kolom di dalamnya, tetapi alamat kolom memuat id tabel.
         this.commit(next, renamed);
+        return undefined;
+      } catch (e) {
+        if (e instanceof FormOpError) return e.message;
+        throw e;
+      }
+    },
+
+    updateOption: (address, value, patch) => {
+      if (!this.form) return undefined;
+      try {
+        this.commit(updateOption(this.form, address, value, patch));
         return undefined;
       } catch (e) {
         if (e instanceof FormOpError) return e.message;
