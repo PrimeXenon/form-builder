@@ -21,7 +21,7 @@ function skeleton(root: Element): string[] {
   }).filter((s) => !s.startsWith('input.') && !s.startsWith('select.') && !s.startsWith('textarea.') && !/^(div|span|button)\.\[/.test(s));
 }
 
-const schema = parseFormDefinition({
+const parsed = parseFormDefinition({
   schemaVersion: 1,
   title: 'Form',
   description: 'Deskripsi',
@@ -47,11 +47,12 @@ const schema = parseFormDefinition({
     },
   ],
 });
-if (!schema.success) throw new Error(JSON.stringify(schema.issues));
+if (!parsed.success) throw new Error(JSON.stringify(parsed.issues));
+const form = parsed.data;
 
 function draw(readOnly: boolean, values: Record<string, unknown>) {
   const el = document.createElement('div');
-  render(<FormView form={schema.data} values={values} readOnly={readOnly} />, el);
+  render(<FormView form={form} values={values} readOnly={readOnly} />, el);
   return el;
 }
 
