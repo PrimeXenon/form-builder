@@ -9,7 +9,7 @@
 import { collectConditionFields } from './conditions.js';
 import { isRepeater, isSection } from './fields.js';
 import { MESSAGES } from './messages.js';
-import type { Condition, Field, FormDefinition, RepeaterField } from './schema.js';
+import type { Condition, Field, FormDefinition, LeafCondition, RepeaterField, SelectField } from './schema.js';
 
 const O = MESSAGES.ops;
 const D = MESSAGES.defaults;
@@ -201,6 +201,18 @@ function pruneCondition(cond: Condition, valid: (id: string) => boolean): Condit
     }
     default:
       return valid(cond.field) ? cond : undefined;
+  }
+}
+
+function mapLeaves(cond: Condition, fn: (leaf: LeafCondition) => LeafCondition): Condition {
+  switch (cond.op) {
+    case 'and':
+    case 'or':
+      return { ...cond, conditions: cond.conditions.map((c) => mapLeaves(c, fn)) };
+    case 'not':
+      return { ...cond, condition: mapLeaves(cond.condition, fn) };
+    default:
+      return fn(cond);
   }
 }
 
@@ -448,4 +460,81 @@ export function duplicateField(
   ).fields[0]!;
   const next = withList(form, loc.parent, (list) => insertAt(list, loc.index + 1, remapped));
   return { form: next, address: remapped.id };
+}
+
+// ---------------------------------------------------------------------------
+// Kondisi: kandidat field dan opsi pilihan
+// ---------------------------------------------------------------------------
+
+export interface ConditionCandidate {
+  id: string;
+  field: Field;
+}
+
+/**
+ * Field yang boleh dijadikan syarat bagi field `addr`, sesuai urutan di dokumen.
+ * Tidak termasuk field itu sendiri, isi section-nya, dan section. Untuk kolom tabel:
+ * kolom saudara lebih dulu, lalu field tingkat-atas yang tidak tertimpa nama kolom.
+ */
+export function conditionCandidates(form: FormDefinition, addr: FieldAddress): ConditionCandidate[] {
+  const loc = locateField(form, addr);
+  const self = loc.field;
+  const excluded = new Set(isSection(self) ? subtreeRootLevelIds(self) : [self.id]);
+  const out: ConditionCandidate[] = [];
+  const columnIds = new Set<string>();
+  if (loc.kind === 'repeater') {
+    const siblings = containers(form).find((c) => c.parent === loc.parent)!.list;
+    for (const c of siblings) {
+      columnIds.add(c.id);
+      if (c.id !== self.id) out.push({ id: c.id, field: c });
+    }
+  }
+  eachField(form, (f, ctx) => {
+    if (ctx.repeater || isSection(f) || excluded.has(f.id) || columnIds.has(f.id)) return;
+    out.push({ id: f.id, field: f });
+  });
+  return out;
+}
+
+/**
+ * Ubah label dan/atau nilai sebuah opsi. Bila nilai berubah, kondisi yang membandingkan
+ * field ini dengan nilai lama ikut diperbarui, supaya tidak diam-diam tidak pernah terpenuhi.
+ */
+export function updateOption(
+  form: FormDefinition,
+  addr: FieldAddress,
+  value: string,
+  patch: { label?: string; value?: string },
+): FormDefinition {
+  const loc = locateField(form, addr);
+  const field = loc.field;
+  if (field.type !== 'select' || !('options' in field)) throw new FormOpError(O.notSelect(field.id));
+  const index = field.options.findIndex((o) => o.value === value);
+  if (index < 0) throw new FormOpError(O.optionNotFound(value));
+
+  const next = patch.value ?? value;
+  if (next === '') throw new FormOpError(O.emptyOptionValue);
+  if (next !== value && field.options.some((o) => o.value === next)) {
+    throw new FormOpError(MESSAGES.schema.duplicateOption(next));
+  }
+
+  let working = form;
+  if (next !== value) {
+    const swap = (v: unknown) => (v === value ? next : v);
+    working = rewriteConditions(form, (cond, ctx) => {
+      const applies = loc.kind === 'repeater' ? ctx.repeater?.id === loc.parent : !inColumns(ctx, field.id);
+      if (!applies) return cond;
+      return mapLeaves(cond, (leaf) => {
+        if (leaf.field !== field.id) return leaf;
+        if (leaf.op === 'in') return { ...leaf, values: leaf.values.map((v) => swap(v) as typeof v) };
+        if (leaf.op === 'eq' || leaf.op === 'neq' || leaf.op === 'contains') return { ...leaf, value: swap(leaf.value) as typeof leaf.value };
+        return leaf;
+      });
+    });
+  }
+  const fresh = locateField(working, addr);
+  const options = (fresh.field as SelectField).options.map((o, i) =>
+    i === index ? { value: next, label: patch.label ?? o.label } : o,
+  );
+  return replaceAt(working, fresh, { ...fresh.field, options } as Field);
 }

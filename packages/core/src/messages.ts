@@ -19,6 +19,9 @@ export const MESSAGES = {
     invalidPlacement: 'Tabel hanya boleh berisi field isian (bukan bagian atau tabel lain)',
     intoSelf: 'Field tidak bisa dipindahkan ke dalam dirinya sendiri',
     indexOutOfRange: 'Posisi di luar jangkauan',
+    notSelect: (id: string) => `Field "${id}" bukan field pilihan`,
+    optionNotFound: (v: string) => `Opsi "${v}" tidak ditemukan`,
+    emptyOptionValue: 'Nilai opsi tidak boleh kosong',
     protectedKey: (key: string) => `Properti "${key}" tidak bisa diubah lewat updateField`,
   },
   defaults: {

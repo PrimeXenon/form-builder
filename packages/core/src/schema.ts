@@ -17,6 +17,8 @@ export type Condition =
   | { op: 'in'; field: string; values: Primitive[] }
   | { op: 'empty' | 'notEmpty'; field: string };
 
+export type LeafCondition = Exclude<Condition, { op: 'and' | 'or' | 'not' }>;
+
 const fieldRef = z.string().min(1);
 
 export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
