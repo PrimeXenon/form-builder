@@ -11,6 +11,7 @@ import {
 } from '@form-builder/core';
 import {
   FormView,
+  SchemaError,
   defaultStrings,
   setValue,
   type CustomControls,
@@ -153,19 +154,7 @@ export class FormRenderer {
       return;
     }
     if (!parsed.success) {
-      render(
-        <div class="fb-schema-error" role="alert">
-          <h3>{strings.schemaErrorTitle}</h3>
-          <ul>
-            {parsed.issues.map((i, n) => (
-              <li key={n}>
-                {i.path ? <code>{i.path}</code> : null} {i.message}
-              </li>
-            ))}
-          </ul>
-        </div>,
-        this.mount,
-      );
+      render(<SchemaError issues={parsed.issues} strings={strings} />, this.mount);
       return;
     }
     render(

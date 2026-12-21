@@ -98,5 +98,34 @@ export const formCss = /* css */ `
 .fb-schema-error h3 { margin: 0 0 6px; font-size: 1em; }
 .fb-schema-error ul { margin: 0; padding-left: 20px; }
 
+.fb-static {
+  min-height: var(--fb-control-height);
+  padding: 6px 10px;
+  background: var(--fb-color-bg);
+  border: 1px solid var(--fb-color-border);
+  border-radius: var(--fb-radius);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Textarea 4 baris dan versi statisnya harus setinggi sama (border-box: padding 12px + border 2px). */
+.fb-textarea, .fb-static[data-multiline] { min-height: calc(4em * var(--fb-line-height) + 14px); }
+.fb-box {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1;
+  border: 1.5px solid var(--fb-color-text);
+  border-radius: 3px;
+}
+.fb-box[data-checked="true"]::after { content: "\\2713"; }
+
 .fb-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 `;
+
+/** Untuk dokumen biasa (mis. iframe cetak): `:host` diganti `:root`. */
+export const documentCss = formCss.replaceAll(':host', ':root');

@@ -23,6 +23,8 @@ export interface FormViewProps {
   /** Kunci = path field, mis. `nama` atau `barang.0.qty`. */
   errors?: Record<string, string>;
   disabled?: boolean;
+  /** Nilai tampil sebagai teks statis, tanpa tombol tambah/hapus baris. */
+  readOnly?: boolean;
   onChange?: (fieldId: string, value: unknown) => void;
   /** Control untuk tipe field kustom (`x-...`) atau pengganti bawaan. */
   customControls?: CustomControls;
@@ -32,6 +34,7 @@ export interface FormViewProps {
 interface Ctx {
   errors: Record<string, string>;
   disabled: boolean;
+  readOnly: boolean;
   strings: Strings;
   controls: CustomControls;
   onChange: (fieldId: string, value: unknown) => void;
@@ -47,6 +50,7 @@ export function FormView(props: FormViewProps) {
   const ctx: Ctx = {
     errors: props.errors ?? {},
     disabled: props.disabled ?? false,
+    readOnly: props.readOnly ?? false,
     strings: props.strings ?? defaultStrings,
     controls: { ...builtinControls, ...props.customControls },
     onChange: props.onChange ?? noop,
@@ -128,6 +132,7 @@ function LeafView({ field, path, value, scope, ctx, onChange, bare }: LeafViewPr
       id={id}
       value={value}
       disabled={ctx.disabled}
+      readOnly={ctx.readOnly}
       invalid={!!error}
       describedBy={describedBy}
       ariaLabel={bare ? field.label : undefined}
@@ -187,6 +192,12 @@ function LeafView({ field, path, value, scope, ctx, onChange, bare }: LeafViewPr
           {mark}
           {sr}
         </span>
+      ) : ctx.readOnly ? (
+        <span class="fb-label">
+          {field.label}
+          {mark}
+          {sr}
+        </span>
       ) : (
         <label class="fb-label" for={id}>
           {field.label}
@@ -235,15 +246,17 @@ function RepeaterView({ field, values, ctx }: { field: RepeaterField; values: Va
                   )}
                 </th>
               ))}
-              <th scope="col">
-                <span class="fb-sr-only">{ctx.strings.rowActions}</span>
-              </th>
+              {!ctx.readOnly && (
+                <th scope="col">
+                  <span class="fb-sr-only">{ctx.strings.rowActions}</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 && (
               <tr>
-                <td class="fb-empty" colSpan={field.columns.length + 1}>
+                <td class="fb-empty" colSpan={field.columns.length + (ctx.readOnly ? 0 : 1)}>
                   {ctx.strings.noRows}
                 </td>
               </tr>
@@ -267,28 +280,32 @@ function RepeaterView({ field, values, ctx }: { field: RepeaterField; values: Va
                       )}
                     </td>
                   ))}
-                  <td>
-                    <button
-                      type="button"
-                      class="fb-btn fb-btn-danger"
-                      disabled={ctx.disabled}
-                      aria-label={ctx.strings.removeRow(i + 1)}
-                      onClick={() => setRows(rows.filter((_, j) => j !== i))}
-                    >
-                      ×
-                    </button>
-                  </td>
+                  {!ctx.readOnly && (
+                    <td>
+                      <button
+                        type="button"
+                        class="fb-btn fb-btn-danger"
+                        disabled={ctx.disabled}
+                        aria-label={ctx.strings.removeRow(i + 1)}
+                        onClick={() => setRows(rows.filter((_, j) => j !== i))}
+                      >
+                        ×
+                      </button>
+                    </td>
+                  )}
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-      <div class="fb-actions">
-        <button type="button" class="fb-btn" disabled={ctx.disabled || maxed} onClick={() => setRows([...rows, {}])}>
-          {ctx.strings.addRow}
-        </button>
-      </div>
+      {!ctx.readOnly && (
+        <div class="fb-actions">
+          <button type="button" class="fb-btn" disabled={ctx.disabled || maxed} onClick={() => setRows([...rows, {}])}>
+            {ctx.strings.addRow}
+          </button>
+        </div>
+      )}
       {error && (
         <p class="fb-error" role="alert">
           {error}

@@ -8,6 +8,8 @@ export interface ControlProps<F = LeafField> {
   id: string;
   value: unknown;
   disabled?: boolean;
+  /** Tampilkan nilai sebagai teks statis (untuk print dan pratinjau). */
+  readOnly?: boolean;
   invalid?: boolean;
   describedBy?: string;
   /** Dipakai saat control tampil tanpa label (sel tabel). */
@@ -24,9 +26,26 @@ function aria({ invalid, describedBy, ariaLabel }: ControlProps<unknown>) {
   };
 }
 
+function formatDate(iso: string): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d);
+}
+
+function Box({ checked }: { checked: boolean }) {
+  return <span class="fb-box" data-checked={checked ? 'true' : 'false'} aria-hidden="true" />;
+}
+
 function TextControl(p: ControlProps<TextField>) {
   const { field, id, value, disabled, onChange } = p;
   const str = typeof value === 'string' ? value : '';
+  if (p.readOnly) {
+    return (
+      <div class="fb-static" id={id} data-multiline={field.multiline ? '' : undefined}>
+        {str}
+      </div>
+    );
+  }
   if (field.multiline) {
     return (
       <textarea
@@ -58,6 +77,13 @@ function TextControl(p: ControlProps<TextField>) {
 function NumberControl(p: ControlProps<NumberField>) {
   const { field, id, value, disabled, onChange } = p;
   const want = typeof value === 'number' ? String(value) : '';
+  if (p.readOnly) {
+    return (
+      <div class="fb-static" id={id}>
+        {want}
+      </div>
+    );
+  }
   return (
     <input
       class="fb-input"
@@ -83,6 +109,13 @@ function NumberControl(p: ControlProps<NumberField>) {
 
 function DateControl(p: ControlProps<DateField>) {
   const { field, id, value, disabled, onChange } = p;
+  if (p.readOnly) {
+    return (
+      <div class="fb-static" id={id}>
+        {typeof value === 'string' && value ? formatDate(value) : ''}
+      </div>
+    );
+  }
   return (
     <input
       class="fb-input"
@@ -100,6 +133,26 @@ function DateControl(p: ControlProps<DateField>) {
 
 function SelectControl(p: ControlProps<SelectField>) {
   const { field, id, value, disabled, strings, onChange } = p;
+  if (p.readOnly) {
+    if (field.multiple) {
+      const chosen = Array.isArray(value) ? (value as unknown[]) : [];
+      return (
+        <div class="fb-choices" id={id}>
+          {field.options.map((o) => (
+            <label class="fb-check" key={o.value}>
+              <Box checked={chosen.includes(o.value)} />
+              <span>{o.label}</span>
+            </label>
+          ))}
+        </div>
+      );
+    }
+    return (
+      <div class="fb-static" id={id}>
+        {field.options.find((o) => o.value === value)?.label ?? ''}
+      </div>
+    );
+  }
   if (field.multiple) {
     const selected = Array.isArray(value) ? (value as unknown[]) : [];
     return (
@@ -146,6 +199,7 @@ function SelectControl(p: ControlProps<SelectField>) {
 
 function CheckboxControl(p: ControlProps<CheckboxField>) {
   const { id, value, disabled, onChange } = p;
+  if (p.readOnly) return <Box checked={value === true} />;
   return (
     <input
       type="checkbox"
