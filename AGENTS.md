@@ -38,13 +38,13 @@ mise exec -- pnpm test:e2e     # Playwright di Chromium sungguhan (kesamaan tamp
 dan pernah ada galat tipe yang lolos karena itu (`typecheck` juga mencakup `e2e/`). Sebelum menyatakan pekerjaan selesai, jalankan ketiganya.
 
 Demo di browser: `node_modules/.bin/vite --config e2e/vite.config.ts` → `http://127.0.0.1:4173/` (renderer vs print)
-dan `/builder.html`. Contoh embed: `examples/plain-html` (butuh `pnpm build`, lalu layani lewat HTTP, bukan `file://`).
+dan `/builder.html` (hanya builder; tes e2e memasang `<fb-renderer>` pembanding sendiri). Contoh embed: `examples/plain-html` (butuh `pnpm build`, lalu layani lewat HTTP, bukan `file://`).
 
 ## Struktur
 
 ```
 packages/core        skema (Zod), parse/migrasi, validasi, kondisi, ops penyuntingan skema. TANPA DOM.
-packages/ui-shared   FormView (lapisan tampilan bersama), controls, stylesheet tunggal, helper Shadow DOM. private.
+packages/ui-shared   FormView (lapisan tampilan bersama), PaperViewer (lembar kertas + zoom), controls, stylesheet tunggal, helper Shadow DOM. private.
 packages/renderer    FormRenderer (controller) + <fb-renderer>
 packages/print       renderPrintDocument / printForm / createPrintPreview
 packages/builder     FormBuilder (controller) + <fb-builder>
@@ -59,7 +59,8 @@ Paket workspace dibaca langsung dari **source** (`tsconfig.base.json` `paths` da
 ## Prinsip desain (jangan dilanggar tanpa alasan kuat)
 
 1. **Satu lapisan tampilan.** Renderer (edit), print (`readOnly`), dan builder (`design` + `fieldWrapper`) semuanya
-   memakai `FormView` dan satu stylesheet `formCss` dari `ui-shared`. Perubahan tampilan dilakukan di sana, bukan
+   memakai `FormView` dan satu stylesheet `formCss` dari `ui-shared`; ketiganya juga tampil di `PaperViewer` yang sama
+   (lembar kertas `.fb-sheet` + toolbar zoom, gaya `viewerCss`). Perubahan tampilan dilakukan di sana, bukan
    dengan menduplikasi markup di paket lain. `parity.test.tsx` menjaga kesamaan struktur edit vs baca-saja.
 2. **Isolasi.** Setiap elemen merender di Shadow DOM dengan `:host { all: initial }`; tema lewat variabel
    `--fb-*`. Jangan menambahkan gaya global atau bergantung pada CSS host. Setiap paket membawa Preact sendiri
@@ -101,6 +102,15 @@ Paket workspace dibaca langsung dari **source** (`tsconfig.base.json` `paths` da
 - `ui-shared` bersifat `private` dan di-bundle ke paket lain. **`renderer`/`builder`/`print` belum bisa di-`pnpm pack`**
   (dependensi ke paket private) dan file `.d.ts`-nya masih merujuk paket internal. Perapian ini tertunda sampai cara
   distribusi diputuskan.
+- **Kertas disimpan di skema** (`page`: `paper`, `orientation`, `marginMm`; opsional, bawaan A4/15 mm), bukan di opsi
+  builder, karena builder hanya menghasilkan JSON dan renderer/print harus menampilkan kertas yang sama. Daftar
+  kertas (`PAPER_SIZES`, mm) ada di `core/paper.ts`; opsi `paper`/`orientation`/`marginMm` pada print menimpa skema. `paper` pada skema sengaja `string`, bukan enum:
+  id yang tidak dikenal jatuh ke A4 lewat `findPaper` (skema tidak ditolak dan tidak ditulis ulang).
+- **Zoom memakai CSS `zoom` pada lembar, bukan `transform`**, supaya tata letak dan area gulir ikut berubah dan isi
+  tetap dihitung pada lebar kertas (pemenggalan baris sama di semua zoom). Tes e2e membuktikan hit-test drag-drop
+  builder tetap benar pada 50% dan 150%. Mode `'fit'` (bawaan) hanya mengecil, tidak pernah membesar; lajur gulir
+  dibuat `scrollbar-gutter: stable` agar "pas lebar" tidak berayun saat scrollbar muncul. Zoom milik builder
+  (state controller, bukan riwayat undo) dan diteruskan ke renderer di mode pratinjau.
 - Memuat skema ke builder (`el.schema = ...`) menyetel ulang riwayat undo dan seleksi; pembungkus React/Vue
   mengabaikan skema yang berasal dari event builder sendiri (objek yang sama) untuk menghindarinya.
 
@@ -155,8 +165,10 @@ pratinjau, impor/ekspor JSON, drag-drop), pembungkus React dan Vue, contoh HTML 
 
 Tes e2e (`e2e/parity.spec.ts`) membandingkan posisi/lebar blok renderer vs print dalam toleransi 1,5px dan memeriksa
 isolasi. `playwright.config.ts` memakai browser dari `mise run browsers` (atau `CHROMIUM_PATH`) dan memakai ulang dev
-server di port 4173 bila sudah berjalan. Hasil/screenshot ada di `e2e/.results` (di-ignore). `e2e/builder-parity.spec.ts` membandingkan tinggi dan jarak blok kanvas builder vs renderer pada lebar konten yang
-sama.
+server di port 4175 bila sudah berjalan (demo di 4173 sengaja dipisah agar `pnpm demo` dan `pnpm test:e2e` bisa jalan bersamaan;
+server tes memakai `--bypass-lock` karena Vite menolak dua proses untuk proyek yang sama). Hasil/screenshot ada di `e2e/.results` (di-ignore). `e2e/builder-parity.spec.ts` membandingkan tinggi dan jarak blok kanvas builder vs renderer pada kertas dan zoom yang
+sama. `e2e/viewer.spec.ts` memeriksa ukuran lembar dalam mm, zoom, "pas lebar", Ctrl+roda, pilihan kertas, dan
+drag-drop pada zoom 50%/150%.
 
 Peta jalan, berurutan menurut perkiraan kegunaannya:
 
@@ -178,4 +190,5 @@ Peta jalan, berurutan menurut perkiraan kegunaannya:
 
 Batasan yang diketahui (juga di README): UI hanya Bahasa Indonesia; drag-drop tidak jalan di layar sentuh;
 kondisi bersarang/`not` hanya baca-saja di builder; `NumberField.unit` tersimpan tetapi belum ditampilkan di renderer/print dan belum bisa diatur di builder;
-`customControls` harus komponen Preact.
+`customControls` harus komponen Preact; tampilan kertas berupa satu lembar yang memanjang (tanpa penanda batas halaman,
+pemenggalan baru terjadi saat dicetak).

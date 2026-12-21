@@ -23,10 +23,11 @@ const handle = await printForm({
 
 - `printForm(options)` mencetak lewat iframe tersembunyi yang terisolasi dari halaman host, lalu membuka dialog
   cetak. Pengguna memilih "Simpan sebagai PDF".
-- `createPrintPreview(hostElement, options)` menampilkan halaman di layar dengan lebar kertas sebenarnya
-  (`update(options)`, `destroy()`).
+- `createPrintPreview(hostElement, options)` menampilkan halaman di layar dengan lebar kertas sebenarnya, bergaya PDF
+  viewer dengan toolbar zoom (opsi `zoom`: `1` atau `'fit'`; `update(options)`, `destroy()`).
 - `renderPrintDocument(document, options)` merender ke dokumen yang Anda sediakan.
-- `pageCss`, `pageSize` untuk ukuran kertas dan margin.
+- `pageCss`, `pageSize` untuk ukuran kertas dan margin. Kertas diambil dari `page` pada skema; `paper`, `orientation`,
+  dan `marginMm` pada opsi menimpanya.
 
 Nilai tampil sebagai teks statis (mode baca-saja). Tidak ada unduhan PDF langsung tanpa dialog cetak.
 

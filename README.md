@@ -154,6 +154,29 @@ Mengubah tampilan dilakukan lewat [variabel CSS `--fb-*`](#tema), bukan lewat se
 }
 ```
 
+Kertas disimpan di skema lewat `page` (opsional; bila kosong: A4 portrait, margin 15 mm). Builder mengisinya dari
+panel "Pengaturan form", dan builder, renderer, serta print membacanya, jadi ketiganya menampilkan kertas yang sama:
+
+```json
+{ "page": { "paper": "F4", "orientation": "landscape", "marginMm": 20 } }
+```
+
+| `paper` | Ukuran (lebar × tinggi, portrait) |
+| --- | --- |
+| `A3` | 297 × 420 mm |
+| `A4` | 210 × 297 mm |
+| `A5` | 148 × 210 mm |
+| `A6` | 105 × 148 mm |
+| `B4` | 250 × 353 mm |
+| `B5` | 176 × 250 mm |
+| `F4` | 215 × 330 mm |
+| `Letter` | 215,9 × 279,4 mm |
+| `Legal` | 215,9 × 355,6 mm |
+
+`orientation`: `portrait` (bawaan) atau `landscape`. `marginMm`: 0–50. Nilai `paper` yang tidak ada di daftar ini
+(mis. dari versi library yang lebih baru) tidak menolak skema: builder, renderer, dan print memakai **A4**. Daftar ini juga tersedia sebagai `PAPER_SIZES`
+di `@form-builder/core`.
+
 Properti umum setiap field: `id` (huruf/angka/garis bawah, diawali huruf atau `_`, unik di seluruh form),
 `label`, `description`, `required`, `visibleWhen`, `requiredWhen`.
 
@@ -200,11 +223,16 @@ sendiri, jadi skema yang tidak valid ditampilkan sebagai pesan kesalahan, bukan 
 
 | | |
 | --- | --- |
-| **Atribut** | `schema` (JSON), `values` (JSON), `disabled`, `no-submit` (sembunyikan tombol kirim), `submit-label` |
-| **Properti** | `schema`, `values`, `disabled`, `customControls` |
+| **Atribut** | `schema` (JSON), `values` (JSON), `disabled`, `no-submit` (sembunyikan tombol kirim), `submit-label`, `zoom` (`fit` atau skala, mis. `1.25`) |
+| **Properti** | `schema`, `values`, `disabled`, `zoom`, `customControls` |
 | **Metode** | `validate()` dan `submit()` (mengembalikan `{ valid, errors, values }`), `reset()` (mengosongkan nilai), `getValues()` |
-| **Event** | `fb-change` `{values, errors}`, `fb-submit` `{values}`, `fb-invalid` `{errors}`, `fb-schema-error` `{issues}` |
+| **Event** | `fb-change` `{values, errors}`, `fb-submit` `{values}`, `fb-invalid` `{errors}`, `fb-schema-error` `{issues}`, `fb-zoom` `{zoom}` |
 
+- **Tampilan ala PDF viewer.** Form tampil di atas lembar kertas (ukuran dari `page` pada skema) di atas latar abu-abu,
+  dengan toolbar zoom: perkecil, perbesar, klik persen untuk kembali ke 100%, dan "Pas lebar". Ctrl/⌘ + roda mouse
+  juga memperbesar/memperkecil. `zoom="1"` (100%) adalah ukuran kertas sebenarnya (96 dpi); bawaannya `fit`, yaitu
+  mengecil agar muat di lebar elemen dan tidak pernah membesar. Pemenggalan baris sama di semua zoom. Pada elemen yang
+  diberi tinggi lewat CSS, lembar menggulir di dalam elemen; tanpa tinggi, elemen tumbuh mengikuti isi.
 - Lewat **properti** (`el.schema = objek`) lebih disarankan daripada atribut, karena tidak perlu serialisasi JSON.
 - `fb-submit` hanya dikirim bila valid, dan `values`-nya **sudah dibersihkan**: field yang tersembunyi karena
   kondisi tidak ikut. `fb-invalid` dikirim bila ada error; kuncinya berupa path field, mis. `nama` atau `barang.0.qty`.
@@ -224,8 +252,9 @@ Builder tidak menyimpan apa pun. Host menyimpan skema dari event `fb-change`.
 | **Metode** | `getSchema()`, `undo()`, `redo()` |
 | **Event** | `fb-change` `{schema, valid, issues}`, `fb-select` `{address}`, `fb-schema-error` `{issues}` |
 
-Fitur: palet dan kanvas (klik atau seret dari palet; seret field untuk memindah, termasuk ke dalam dan keluar
-`section`), panel properti, editor opsi pilihan, editor kondisi, undo/redo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y),
+Fitur: palet dan kanvas berupa lembar kertas ala PDF viewer dengan zoom (klik atau seret dari palet; seret field
+untuk memindah, termasuk ke dalam dan keluar `section`), pilihan kertas dan margin dalam mm (panel "Pengaturan form",
+tersimpan di `page` pada skema), panel properti, editor opsi pilihan, editor kondisi, undo/redo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y),
 mode pratinjau interaktif, serta impor/ekspor JSON.
 
 **Perhatikan `valid`.** Skema bisa sementara tidak valid saat sedang disunting (mis. regex yang belum selesai
@@ -250,15 +279,17 @@ await printForm({
   schema,                 // skema JSON
   values: form.getValues(),
   title: 'Pendaftaran',   // menjadi nama berkas bawaan saat "Simpan sebagai PDF"
-  paper: 'A4',            // 'A4' | 'A5' | 'Letter' | 'Legal'
+  paper: 'A4',            // 'A3' | 'A4' | 'A5' | 'A6' | 'B4' | 'B5' | 'F4' | 'Letter' | 'Legal'
   orientation: 'portrait',// 'portrait' | 'landscape'
   marginMm: 15,
 });
+// paper, orientation, dan marginMm bersifat opsional: bila tidak diisi, dipakai `page` pada skema.
 ```
 
 `printForm` mencetak lewat iframe tersembunyi (terisolasi dari halaman) dan membuka dialog cetak; pengguna dapat
 memilih "Simpan sebagai PDF". Bila skema tidak valid, dialog tidak dibuka dan hasilnya ada di `handle.result`.
-`createPrintPreview(hostElement, options)` menampilkan di layar halaman dengan lebar kertas sebenarnya.
+`createPrintPreview(hostElement, options)` menampilkan di layar lembar kertas dengan lebar sebenarnya, dengan tampilan
+PDF viewer dan toolbar zoom yang sama seperti renderer (opsi `zoom`: `1` atau `'fit'`).
 
 ## React
 
@@ -432,6 +463,9 @@ examples/            contoh embed
   (React 18, Vue 3.4) seharusnya jalan tetapi belum diuji.
 - Font memakai tumpukan font sistem (tidak di-bundle), jadi tampilan bisa sedikit berbeda antar OS. Atur `--fb-font`
   bila perlu huruf yang pasti sama.
+- Tampilan kertas adalah satu lembar yang memanjang mengikuti isi, bukan halaman-halaman terpisah: penanda batas
+  halaman belum ada. Pemenggalan halaman baru terjadi saat dicetak.
+- Zoom memakai properti CSS `zoom`. Teruji di Chromium; belum diuji di Firefox dan Safari.
 - Drag-drop memakai HTML5 bawaan browser: tidak jalan di layar sentuh (gunakan klik palet dan tombol di toolbar
   field). Kolom `repeater` diatur lewat panel properti, bukan diseret.
 - Kondisi bersarang atau memakai `not` tampil baca-saja di builder (hanya bisa dihapus); kondisi sederhana dan

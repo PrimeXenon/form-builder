@@ -18,11 +18,13 @@ gaya dan skrip halaman host). Dokumentasi lengkap ada di [README utama](../../RE
 
 ## API
 
-- **Atribut:** `schema` (JSON), `values` (JSON), `disabled`, `no-submit`, `submit-label`.
-- **Properti:** `schema`, `values`, `disabled`, `customControls`. Menetapkan properti lebih disarankan daripada atribut.
+- **Atribut:** `schema` (JSON), `values` (JSON), `disabled`, `no-submit`, `submit-label`, `zoom` (`fit` atau skala, mis. `1.25`).
+- **Properti:** `schema`, `values`, `disabled`, `zoom`, `customControls`. Menetapkan properti lebih disarankan daripada atribut.
 - **Metode:** `validate()`, `submit()` (keduanya mengembalikan `{ valid, errors, values }`), `reset()`, `getValues()`.
 - **Event** (bubbles + composed): `fb-change` `{values, errors}`, `fb-submit` `{values}` (hanya bila valid, nilai sudah
-  dibersihkan dari field tersembunyi), `fb-invalid` `{errors}`, `fb-schema-error` `{issues}`.
+  dibersihkan dari field tersembunyi), `fb-invalid` `{errors}`, `fb-schema-error` `{issues}`, `fb-zoom` `{zoom}`.
+- **Tampilan:** lembar kertas ala PDF viewer (ukuran dari `page` pada skema, bawaan A4) dengan toolbar zoom.
+  `zoom=1` = ukuran kertas sebenarnya; bawaan `fit` (pas lebar, tidak pernah membesar).
 
 ## Impor
 
