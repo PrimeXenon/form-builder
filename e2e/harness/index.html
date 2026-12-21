@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Form Builder — Renderer vs Print</title>
+    <style>
+      /* Gaya halaman host yang sengaja "agresif", untuk membuktikan isolasi. */
+      body { margin: 0; padding: 24px; font-family: Georgia, serif; font-size: 22px; color: #c00; background: #e5e7eb; }
+      h2, label, input, button, p, table, td, th, select, textarea { color: #c00 !important; font-family: Georgia, serif !important; border: 3px dashed red !important; background: yellow !important; }
+      .bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; font: 14px system-ui; color: #111; }
+      .bar button { all: revert; padding: 6px 12px; }
+      .cols { display: flex; gap: 32px; align-items: flex-start; }
+      .col > h1 { font: 600 13px system-ui; text-transform: uppercase; letter-spacing: .05em; color: #374151; margin: 0 0 8px; }
+      #render { width: 180mm; background: #fff; padding: 15mm; box-shadow: 0 1px 4px rgba(0,0,0,.25); box-sizing: content-box; }
+      #print { width: 210mm; }
+      #output { font: 12px ui-monospace, monospace; color: #111; white-space: pre-wrap; margin-top: 16px; max-width: 1100px; }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <strong>Halaman host dengan CSS agresif</strong> — teks merah Georgia, border putus-putus merah, latar kuning pada h2/label/input/dll.
+      Jika form di bawah tampil bersih, isolasi berhasil.
+      <button id="print-btn">Cetak / Simpan PDF</button>
+    </div>
+    <div class="cols">
+      <div class="col"><h1>Renderer (interaktif)</h1><div id="render"></div></div>
+      <div class="col"><h1>Print (pratinjau A4)</h1><div id="print"></div></div>
+    </div>
+    <div id="output"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

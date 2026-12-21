@@ -1,11 +1,26 @@
 {
   "name": "@form-builder/print",
   "version": "0.0.0",
-  "private": true,
   "type": "module",
-  "main": "./src/index.ts",
-  "types": "./src/index.ts",
   "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@form-builder/core": "workspace:*",
+    "@form-builder/ui-shared": "workspace:*",
+    "preact": "^11.3.0"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/types/packages/print/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/packages/print/src/index.d.ts",
+      "default": "./dist/index.js"
+    }
   }
 }
