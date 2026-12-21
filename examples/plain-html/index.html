@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Contoh: HTML polos</title>
+    <link rel="icon" href="data:," />
+    <!--
+      Halaman host ini sengaja memakai CSS global yang "agresif". Builder, renderer, dan hasil cetak
+      tetap tampil benar karena semuanya hidup di dalam Shadow DOM.
+    -->
+    <style>
+      body { font: 14px/1.4 Georgia, serif; color: #333; background: #f3efe6; margin: 0; padding: 24px; }
+      * { box-sizing: content-box; }
+      h1, h2 { font-family: Impact, sans-serif; letter-spacing: 1px; color: #a33; }
+      input, select, textarea, button, label, div, p, ul, li, span { all: revert; color: hotpink !important; }
+      button { background: lime; border: 3px dotted red; }
+      .host-bar { display: flex; gap: 8px; align-items: center; margin: 12px 0; }
+      .host-bar button { padding: 6px 14px; color: #000 !important; }
+      #builder { display: block; height: 640px; border: 1px solid #999; }
+      #status { color: #555 !important; }
+      pre { max-height: 220px; overflow: auto; background: #fff; border: 1px solid #ccc; padding: 8px; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <h1>Contoh embed: HTML polos</h1>
+    <p>Rancang form di builder, simpan JSON-nya di <code>localStorage</code> (milik host), lalu tampilkan dan cetak.</p>
+
+    <h2>1. Builder</h2>
+    <fb-builder id="builder"></fb-builder>
+    <div class="host-bar">
+      <button type="button" id="save">Simpan</button>
+      <button type="button" id="clear">Mulai dari kosong</button>
+      <span id="status">Belum disimpan</span>
+    </div>
+
+    <h2>2. Renderer</h2>
+    <fb-renderer id="form" submit-label="Kirim"></fb-renderer>
+    <div class="host-bar">
+      <button type="button" id="print">Cetak / simpan PDF</button>
+    </div>
+    <pre id="out">Nilai form akan tampil di sini.</pre>
+
+    <!--
+      Cukup dua import "register" (mendaftarkan <fb-builder> dan <fb-renderer>) dan satu fungsi cetak.
+      Setiap paket sudah membawa dependensinya sendiri, jadi tidak ada yang perlu dipasang di halaman ini.
+    -->
+    <script type="module">
+      import '../../packages/builder/dist/register.js';
+      import '../../packages/renderer/dist/register.js';
+      import { printForm } from '../../packages/print/dist/index.js';
+
+      const KEY = 'form-builder-demo';
+      const $ = (id) => document.getElementById(id);
+      const builder = $('builder');
+      const form = $('form');
+
+      const starter = {
+        schemaVersion: 1,
+        title: 'Formulir Contoh',
+        fields: [{ type: 'text', id: 'nama', label: 'Nama lengkap', required: true }],
+      };
+
+      let current; // skema valid terakhir dari builder
+      const show = (schema) => {
+        current = schema;
+        form.schema = schema; // builder menjamin skema ini valid (lihat pengecekan `valid` di bawah)
+      };
+
+      // Muat skema tersimpan (atau contoh awal). Skema dari luar harus melewati validasi builder.
+      builder.schema = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? starter;
+      show(builder.getSchema());
+
+      builder.addEventListener('fb-change', (e) => {
+        const { schema, valid } = e.detail;
+        if (valid) show(schema); // skema setengah jadi (mis. regex rusak) tidak diteruskan
+      });
+      builder.addEventListener('fb-schema-error', (e) => console.warn('Skema ditolak', e.detail.issues));
+
+      $('save').addEventListener('click', () => {
+        localStorage.setItem(KEY, JSON.stringify(current));
+        $('status').textContent = 'Tersimpan ' + new Date().toLocaleTimeString('id-ID');
+      });
+      $('clear').addEventListener('click', () => {
+        localStorage.removeItem(KEY);
+        builder.schema = starter;
+        show(builder.getSchema());
+        $('status').textContent = 'Belum disimpan';
+      });
+
+      form.addEventListener('fb-change', (e) => ($('out').textContent = JSON.stringify(e.detail.values, null, 2)));
+      form.addEventListener('fb-submit', (e) => ($('out').textContent = 'TERKIRIM\n' + JSON.stringify(e.detail.values, null, 2)));
+      form.addEventListener('fb-invalid', (e) => ($('out').textContent = 'TIDAK VALID\n' + JSON.stringify(e.detail.errors, null, 2)));
+
+      $('print').addEventListener('click', () =>
+        printForm({ schema: current, values: form.getValues(), title: current.title, paper: 'A4' }),
+      );
+    </script>
+  </body>
+</html>
