@@ -124,6 +124,8 @@ export const formCss = /* css */ `
 }
 .fb-box[data-checked="true"]::after { content: "\\2713"; }
 
+.fb-design-empty { margin: 0; padding: 12px; text-align: center; color: var(--fb-color-muted); border: 1px dashed var(--fb-color-border); border-radius: var(--fb-radius); }
+
 .fb-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 `;
 

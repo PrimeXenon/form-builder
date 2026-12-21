@@ -1,10 +1,11 @@
-import type { ComponentType } from 'preact';
+import { Fragment, type ComponentChildren, type ComponentType } from 'preact';
 import {
   isFieldRequired,
   isFieldVisible,
   isRepeater,
   isSection,
   type Field,
+  type FieldAddress,
   type FormDefinition,
   type LeafField,
   type RepeaterField,
@@ -17,6 +18,14 @@ import { setValue } from './values.js';
 
 export type CustomControls = Record<string, ComponentType<ControlProps<any>>>;
 
+export interface FieldWrapperInfo {
+  field: Field;
+  /** String untuk field tingkat-atas (termasuk di dalam section). */
+  address: FieldAddress;
+  /** Hasil render field; bungkus dan kembalikan. */
+  node: ComponentChildren;
+}
+
 export interface FormViewProps {
   form: FormDefinition;
   values: Values;
@@ -26,6 +35,10 @@ export interface FormViewProps {
   /** Nilai tampil sebagai teks statis, tanpa tombol tambah/hapus baris. */
   readOnly?: boolean;
   onChange?: (fieldId: string, value: unknown) => void;
+  /** Mode desain (builder): semua field tampil walau kondisinya menyembunyikan, dan section kosong diberi petunjuk. */
+  design?: boolean;
+  /** Membungkus tiap field tingkat-atas, mis. untuk lapisan seleksi di builder. */
+  fieldWrapper?: (info: FieldWrapperInfo) => ComponentChildren;
   /** Control untuk tipe field kustom (`x-...`) atau pengganti bawaan. */
   customControls?: CustomControls;
   strings?: Strings;
@@ -37,6 +50,8 @@ interface Ctx {
   readOnly: boolean;
   strings: Strings;
   controls: CustomControls;
+  design: boolean;
+  wrap?: (info: FieldWrapperInfo) => ComponentChildren;
   onChange: (fieldId: string, value: unknown) => void;
 }
 
@@ -53,6 +68,8 @@ export function FormView(props: FormViewProps) {
     readOnly: props.readOnly ?? false,
     strings: props.strings ?? defaultStrings,
     controls: { ...builtinControls, ...props.customControls },
+    design: props.design ?? false,
+    wrap: props.fieldWrapper,
     onChange: props.onChange ?? noop,
   };
   const { form, values } = props;
@@ -69,10 +86,11 @@ function Fields({ fields, values, ctx }: { fields: readonly Field[]; values: Val
   return (
     <>
       {fields
-        .filter((f) => isFieldVisible(f, values))
-        .map((f) => (
-          <FieldView key={f.id} field={f} values={values} ctx={ctx} />
-        ))}
+        .filter((f) => ctx.design || isFieldVisible(f, values))
+        .map((f) => {
+          const node = <FieldView field={f} values={values} ctx={ctx} />;
+          return <Fragment key={f.id}>{ctx.wrap ? ctx.wrap({ field: f, address: f.id, node }) : node}</Fragment>;
+        })}
     </>
   );
 }
@@ -84,6 +102,7 @@ function FieldView({ field, values, ctx }: { field: Field; values: Values; ctx: 
         <h3 class="fb-section-title">{field.label}</h3>
         {field.description && <p class="fb-desc">{field.description}</p>}
         <Fields fields={field.children} values={values} ctx={ctx} />
+        {ctx.design && field.children.length === 0 && <p class="fb-design-empty">{ctx.strings.emptySection}</p>}
       </section>
     );
   }
@@ -267,7 +286,7 @@ function RepeaterView({ field, values, ctx }: { field: RepeaterField; values: Va
                 <tr key={i}>
                   {field.columns.map((col) => (
                     <td key={col.id}>
-                      {isFieldVisible(col, rowScope) && (
+                      {(ctx.design || isFieldVisible(col, rowScope)) && (
                         <LeafView
                           bare
                           field={col}

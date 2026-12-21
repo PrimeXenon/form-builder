@@ -9,6 +9,7 @@ export interface Strings {
   requiredMark: string;
   unsupported: (type: string) => string;
   schemaErrorTitle: string;
+  emptySection: string;
 }
 
 export const defaultStrings: Strings = {
@@ -21,4 +22,5 @@ export const defaultStrings: Strings = {
   requiredMark: 'wajib diisi',
   unsupported: (type) => `Tipe field "${type}" belum didukung.`,
   schemaErrorTitle: 'Skema form tidak valid',
+  emptySection: 'Bagian kosong',
 };

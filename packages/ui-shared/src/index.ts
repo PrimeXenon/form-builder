@@ -1,4 +1,4 @@
-export { FormView, type FormViewProps, type CustomControls } from './FormView.js';
+export { FormView, type FormViewProps, type CustomControls, type FieldWrapperInfo } from './FormView.js';
 export { builtinControls, type ControlProps } from './controls.js';
 export { SchemaError } from './SchemaError.js';
 export { formCss, documentCss } from './styles.js';
