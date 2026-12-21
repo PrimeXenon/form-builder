@@ -131,3 +131,40 @@ export const formCss = /* css */ `
 
 /** Untuk dokumen biasa (mis. iframe cetak): `:host` diganti `:root`. */
 export const documentCss = formCss.replaceAll(':host', ':root');
+
+/**
+ * Tampilan ala PDF viewer (latar abu-abu, lembar kertas, toolbar zoom). Dipasang bersama `formCss`
+ * oleh renderer, builder, dan pratinjau print; dokumen cetak sungguhan tidak memakainya.
+ */
+export const viewerCss = /* css */ `
+.fb-root { height: 100%; }
+.fb-viewer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: #e5e7eb;
+}
+.fb-zoombar {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: var(--fb-color-text);
+  background: var(--fb-color-bg);
+  border-bottom: 1px solid var(--fb-color-border);
+}
+.fb-zoombar .fb-btn { min-height: 28px; padding: 0 10px; }
+.fb-zoombar-paper { color: var(--fb-color-muted); }
+.fb-zoombar-spacer { flex: 1; }
+.fb-zoom-value { min-width: 56px; font-variant-numeric: tabular-nums; }
+.fb-zoombar .fb-btn[aria-pressed="true"] { color: var(--fb-color-primary-text); background: var(--fb-color-primary); border-color: var(--fb-color-primary); }
+/* Lajur gulir tetap ada supaya "pas lebar" tidak berayun saat scrollbar muncul/hilang. */
+.fb-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+/* width: max-content + min-width: 100% — lembar yang lebih lebar dari area tetap bisa digulir di kedua sisi. */
+.fb-stage { display: flex; justify-content: center; width: max-content; min-width: 100%; padding: 24px; }
+.fb-sheet { flex: none; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); }
+`;

@@ -10,6 +10,11 @@ export interface Strings {
   unsupported: (type: string) => string;
   schemaErrorTitle: string;
   emptySection: string;
+  zoomLabel: string;
+  zoomIn: string;
+  zoomOut: string;
+  zoomReset: string;
+  zoomFit: string;
 }
 
 export const defaultStrings: Strings = {
@@ -23,4 +28,14 @@ export const defaultStrings: Strings = {
   unsupported: (type) => `Tipe field "${type}" belum didukung.`,
   schemaErrorTitle: 'Skema form tidak valid',
   emptySection: 'Bagian kosong',
+  zoomLabel: 'Zoom',
+  zoomIn: 'Perbesar',
+  zoomOut: 'Perkecil',
+  zoomReset: 'Atur ke 100%',
+  zoomFit: 'Pas lebar',
 };
+
+/** Angka mm dengan koma desimal (215,9), sesuai kebiasaan Indonesia. */
+export function formatMm(n: number): string {
+  return String(n).replace('.', ',');
+}
