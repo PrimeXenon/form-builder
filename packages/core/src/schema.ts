@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MESSAGES } from './messages.js';
+import { MAX_MARGIN_MM } from './paper.js';
 
 export const SCHEMA_VERSION = 1 as const;
 
@@ -153,11 +154,20 @@ export const FieldSchema: z.ZodType<Field> = z.lazy(() =>
 // Form
 // ---------------------------------------------------------------------------
 
+export const PageSettingsSchema = z.object({
+  // Sengaja `string`, bukan enum: id yang tidak dikenal jatuh ke A4 saat ditampilkan, skema tidak ditolak.
+  paper: z.string(),
+  orientation: z.enum(['portrait', 'landscape']).optional(),
+  marginMm: z.number().min(0).max(MAX_MARGIN_MM).optional(),
+});
+
 const FormShapeSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   id: z.string().optional(),
   title: z.string(),
   description: z.string().optional(),
+  /** Kertas untuk tampilan builder/renderer dan hasil cetak. Kosong = A4 portrait, margin 15 mm. */
+  page: PageSettingsSchema.optional(),
   fields: z.array(FieldSchema),
 });
 

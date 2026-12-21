@@ -1,4 +1,5 @@
 export * from './schema.js';
+export * from './paper.js';
 export * from './fields.js';
 export * from './conditions.js';
 export * from './registry.js';
