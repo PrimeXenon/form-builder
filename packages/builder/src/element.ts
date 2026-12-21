@@ -11,7 +11,7 @@ export const DEFAULT_TAG = 'fb-builder';
  *
  * Atribut : schema (JSON; kosong = form baru)
  * Properti: schema (get: skema saat ini, set: muat skema)
- * Metode  : getSchema()
+ * Metode  : getSchema(), undo(), redo()
  * Event   : fb-change {schema, valid, issues}, fb-select {address}, fb-schema-error {issues}
  */
 export class FbBuilderElement extends HTMLElement {
@@ -57,6 +57,14 @@ export class FbBuilderElement extends HTMLElement {
 
   getSchema(): FormDefinition | undefined {
     return this.builder.getSchema();
+  }
+
+  undo(): void {
+    this.builder.undo();
+  }
+
+  redo(): void {
+    this.builder.redo();
   }
 
   private emit(type: string, detail: unknown): void {

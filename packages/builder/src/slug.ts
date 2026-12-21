@@ -1,12 +1,12 @@
 /** Ubah label menjadi nilai opsi: huruf kecil, tanpa aksen, selain huruf/angka → underscore. */
-export function slug(label: string): string {
+export function slug(label: string, fallback = 'opsi'): string {
   return (
     label
       .toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '') || 'opsi'
+      .replace(/^_+|_+$/g, '') || fallback
   );
 }
 

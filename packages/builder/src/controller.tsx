@@ -6,6 +6,7 @@ import {
   duplicateField,
   findField,
   findReferences,
+  moveField,
   parseFormDefinition,
   removeField,
   renameField,
@@ -17,10 +18,11 @@ import {
   type FieldType,
   type FormDefinition,
   type Issue,
+  type Target,
 } from '@form-builder/core';
 import { SchemaError, defaultStrings } from '@form-builder/ui-shared';
 import { App } from './App.js';
-import { insertTarget } from './target.js';
+import { addressKey, insertTarget, type DragPayload } from './target.js';
 
 export interface ChangeDetail {
   schema: FormDefinition;
@@ -35,6 +37,10 @@ export interface BuilderOptions {
   onSelect?: (detail: { address: FieldAddress | null }) => void;
   onSchemaError?: (detail: { issues: Issue[] }) => void;
 }
+
+export type Mode = 'edit' | 'preview';
+
+const HISTORY_LIMIT = 100;
 
 export interface Actions {
   select(address: FieldAddress | null): void;
@@ -52,6 +58,19 @@ export interface Actions {
   /** Ubah label/nilai opsi field pilihan; mengembalikan pesan error bila ditolak. */
   updateOption(address: FieldAddress, value: string, patch: { label?: string; value?: string }): string | undefined;
   setMeta(patch: { title?: string; description?: string }): void;
+  undo(): void;
+  redo(): void;
+  setMode(mode: Mode): void;
+  openJson(): void;
+  closeJson(): void;
+  /** Muat skema dari teks JSON (dengan migrasi). Mengembalikan daftar masalah bila ditolak; `undefined` bila berhasil. */
+  importJson(text: string): Issue[] | undefined;
+  dragStart(payload: DragPayload): void;
+  dragEnd(): void;
+  getDrag(): DragPayload | null;
+  /** `target` sudah berupa posisi akhir (lihat `resolveMove` untuk field yang dipindah). */
+  dropNew(type: FieldType, target: Target): void;
+  dropMove(address: FieldAddress, target: Target): void;
 }
 
 export interface BuilderState {
@@ -60,6 +79,10 @@ export interface BuilderState {
   selected: FieldAddress | null;
   pendingDelete: FieldAddress | null;
   referenceCount: number;
+  canUndo: boolean;
+  canRedo: boolean;
+  mode: Mode;
+  jsonOpen: boolean;
 }
 
 const emptyForm = (): FormDefinition => ({ schemaVersion: 1, title: 'Form tanpa judul', fields: [] });
@@ -73,6 +96,13 @@ export class FormBuilder {
   private loadIssues?: Issue[];
   private selected: FieldAddress | null = null;
   private pendingDelete: FieldAddress | null = null;
+  private mode: Mode = 'edit';
+  private jsonOpen = false;
+  private drag: DragPayload | null = null;
+  private undoStack: FormDefinition[] = [];
+  private redoStack: FormDefinition[] = [];
+  /** Kunci penggabungan: ketikan beruntun pada properti yang sama menjadi satu langkah undo. */
+  private lastKey: string | undefined;
 
   constructor(
     private readonly mount: HTMLElement,
@@ -98,6 +128,14 @@ export class FormBuilder {
     return this.selected;
   }
 
+  undo(): void {
+    this.actions.undo();
+  }
+
+  redo(): void {
+    this.actions.redo();
+  }
+
   destroy(): void {
     render(null, this.mount);
   }
@@ -107,6 +145,12 @@ export class FormBuilder {
   private load(raw: unknown): void {
     this.selected = null;
     this.pendingDelete = null;
+    this.mode = 'edit';
+    this.jsonOpen = false;
+    this.drag = null;
+    this.undoStack = [];
+    this.redoStack = [];
+    this.lastKey = undefined;
     const parsed = parseFormDefinition(raw ?? emptyForm());
     if (parsed.success) {
       this.form = parsed.data;
@@ -118,21 +162,53 @@ export class FormBuilder {
     }
   }
 
-  private commit(next: FormDefinition, selected: FieldAddress | null = this.selected): void {
+  private commit(next: FormDefinition, selected: FieldAddress | null = this.selected, coalesceKey?: string): void {
+    const prev = this.form;
+    if (prev && next !== prev) {
+      const merge = coalesceKey !== undefined && coalesceKey === this.lastKey && this.undoStack.length > 0;
+      if (!merge) {
+        this.undoStack.push(prev);
+        if (this.undoStack.length > HISTORY_LIMIT) this.undoStack.shift();
+      }
+      this.redoStack = [];
+    }
+    this.lastKey = coalesceKey;
     this.form = next;
     this.selected = selected;
     this.pendingDelete = null;
     this.draw();
-    const parsed = parseFormDefinition(next);
-    this.opts.onChange?.({ schema: next, valid: parsed.success, issues: parsed.success ? [] : parsed.issues });
+    this.emitChange();
+  }
+
+  private emitChange(): void {
+    if (!this.form) return;
+    const parsed = parseFormDefinition(this.form);
+    this.opts.onChange?.({ schema: this.form, valid: parsed.success, issues: parsed.success ? [] : parsed.issues });
+  }
+
+  /** Pindah ke snapshot lain di riwayat; seleksi dipertahankan bila field-nya masih ada. */
+  private travel(from: FormDefinition[], to: FormDefinition[]): void {
+    const snapshot = from.pop();
+    if (!snapshot || !this.form) return;
+    to.push(this.form);
+    this.form = snapshot;
+    if (this.selected && !findField(snapshot, this.selected)) this.selected = null;
+    this.pendingDelete = null;
+    this.lastKey = undefined;
+    this.draw();
+    this.emitChange();
   }
 
   /** Jalankan operasi skema; operasi yang ditolak tidak mengubah apa pun. */
-  private attempt(fn: (form: FormDefinition) => FormDefinition | undefined, selected?: FieldAddress | null): void {
+  private attempt(
+    fn: (form: FormDefinition) => FormDefinition | undefined,
+    selected?: FieldAddress | null,
+    coalesceKey?: string,
+  ): void {
     if (!this.form) return;
     try {
       const next = fn(this.form);
-      if (next) this.commit(next, selected);
+      if (next) this.commit(next, selected, coalesceKey);
     } catch (e) {
       if (!(e instanceof FormOpError)) throw e;
     }
@@ -140,6 +216,7 @@ export class FormBuilder {
 
   readonly actions: Actions = {
     select: (address) => {
+      this.lastKey = undefined;
       this.selected = address;
       this.pendingDelete = null;
       this.draw();
@@ -192,7 +269,12 @@ export class FormBuilder {
       }
     },
 
-    update: (address, patch) => this.attempt((form) => updateField(form, address, patch)),
+    update: (address, patch) =>
+      this.attempt(
+        (form) => updateField(form, address, patch),
+        undefined,
+        `upd:${addressKey(address)}:${Object.keys(patch).sort().join(',')}`,
+      ),
 
     rename: (address, newId) => {
       if (!this.form) return undefined;
@@ -211,7 +293,10 @@ export class FormBuilder {
     updateOption: (address, value, patch) => {
       if (!this.form) return undefined;
       try {
-        this.commit(updateOption(this.form, address, value, patch));
+        const field = findField(this.form, address);
+        const index = field && 'options' in field ? field.options.findIndex((o) => o.value === value) : -1;
+        const key = `opt:${addressKey(address)}:${index}:${Object.keys(patch).sort().join(',')}`;
+        this.commit(updateOption(this.form, address, value, patch), this.selected, key);
         return undefined;
       } catch (e) {
         if (e instanceof FormOpError) return e.message;
@@ -228,7 +313,60 @@ export class FormBuilder {
           else delete next.description;
         }
         return next;
-      });
+      }, undefined, `meta:${Object.keys(patch).sort().join(',')}`);
+    },
+
+    undo: () => this.travel(this.undoStack, this.redoStack),
+    redo: () => this.travel(this.redoStack, this.undoStack),
+
+    setMode: (mode) => {
+      if (mode === this.mode) return;
+      this.mode = mode;
+      this.selected = null;
+      this.pendingDelete = null;
+      this.lastKey = undefined;
+      this.draw();
+    },
+
+    openJson: () => {
+      this.jsonOpen = true;
+      this.draw();
+    },
+    closeJson: () => {
+      this.jsonOpen = false;
+      this.draw();
+    },
+    importJson: (text) => {
+      let raw: unknown;
+      try {
+        raw = JSON.parse(text);
+      } catch (e) {
+        return [{ path: '', message: `JSON tidak valid: ${(e as Error).message}` }];
+      }
+      const parsed = parseFormDefinition(raw);
+      if (!parsed.success) return parsed.issues;
+      this.jsonOpen = false;
+      this.commit(parsed.data, null);
+      this.opts.onSelect?.({ address: null });
+      return undefined;
+    },
+
+    dragStart: (payload) => {
+      this.drag = payload;
+    },
+    dragEnd: () => {
+      this.drag = null;
+    },
+    getDrag: () => this.drag,
+
+    dropNew: (type, target) => {
+      if (!this.form) return;
+      const field = createField(type, this.form);
+      this.attempt((form) => addField(form, field, target), field.id);
+      this.opts.onSelect?.({ address: this.selected });
+    },
+    dropMove: (address, target) => {
+      this.attempt((form) => moveField(form, address, target), address);
     },
   };
 
@@ -244,6 +382,10 @@ export class FormBuilder {
       selected: this.selected && findField(this.form, this.selected) ? this.selected : null,
       pendingDelete: this.pendingDelete,
       referenceCount: this.pendingDelete ? findReferences(this.form, this.pendingDelete).length : 0,
+      canUndo: this.undoStack.length > 0,
+      canRedo: this.redoStack.length > 0,
+      mode: this.mode,
+      jsonOpen: this.jsonOpen,
     };
     render(<App state={state} actions={this.actions} />, this.mount);
   }

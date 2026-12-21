@@ -29,6 +29,9 @@ importers:
       '@form-builder/core':
         specifier: workspace:*
         version: link:../core
+      '@form-builder/renderer':
+        specifier: workspace:*
+        version: link:../renderer
       '@form-builder/ui-shared':
         specifier: workspace:*
         version: link:../ui-shared
