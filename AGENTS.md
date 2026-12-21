@@ -89,8 +89,8 @@ Paket workspace dibaca langsung dari **source** (`tsconfig.base.json` `paths` da
 ## Jebakan yang sudah pernah terjadi
 
 - **happy-dom bukan browser.** Drag-drop, ukuran/tata letak, dan perilaku native perlu dicek di Chromium sungguhan.
-  Chromium Playwright ada di `~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome`; varian *headless shell*
-  mungkin belum terpasang, jadi `playwright.config.ts` mengarahkan `executablePath` ke binary tersebut.
+  Browser Playwright ada di `~/.cache/ms-playwright`. Bila unduhan belum lengkap (mis. varian *headless shell*
+  hilang), isi `CHROMIUM_PATH` dengan path binary Chromium penuh.
 - `FieldAddress` = `string` untuk field tingkat-atas (termasuk di dalam `section`), `{ id, parent }` untuk kolom
   `repeater`. Id kolom menutupi id field tingkat-atas dengan nama sama di dalam kondisi kolom itu; `ops.ts`
   (`moveField`, `renameField`) menangani cakupan ini. Jangan menulis ulang kondisi tanpa melewati `ops`.
@@ -107,9 +107,9 @@ Selesai: core, ui-shared, renderer, print, builder (palet, kanvas, panel, editor
 pratinjau, impor/ekspor JSON, drag-drop), pembungkus React dan Vue, contoh HTML polos, README.
 
 Tes e2e (`e2e/parity.spec.ts`) membandingkan posisi/lebar blok renderer vs print dalam toleransi 1,5px dan memeriksa
-isolasi. `playwright.config.ts` memakai Chromium penuh yang terpasang (atau `CHROMIUM_PATH`) dan memakai ulang dev
-server di port 4173 bila sudah berjalan. Hasil/screenshot ada di `e2e/.results` (di-ignore). Tes ini belum mencakup
-builder.
+isolasi. `playwright.config.ts` memakai browser dari `mise run browsers` (atau `CHROMIUM_PATH`) dan memakai ulang dev
+server di port 4173 bila sudah berjalan. Hasil/screenshot ada di `e2e/.results` (di-ignore). `e2e/builder-parity.spec.ts` membandingkan tinggi dan jarak blok kanvas builder vs renderer pada lebar konten yang
+sama.
 
 Tertunda: perapian paket untuk distribusi (lihat di atas), contoh aplikasi React dan Vue yang dijalankan sungguhan,
 dan README per paket.
