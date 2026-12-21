@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "build": "vite build && tsc -p tsconfig.build.json",
+    "build": "vite build && tsc -p tsconfig.build.json && vite build -c vite.min.config.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

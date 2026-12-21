@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Contoh halaman server-rendered: builder</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { font: 14px/1.4 Georgia, serif; margin: 24px; background: #f3efe6; }
+      fb-builder { display: block; height: 560px; border: 1px solid #999; }
+      button, p, h1, h2, pre { color: hotpink !important; }
+      pre { background: #fff; padding: 8px; max-height: 200px; overflow: auto; }
+    </style>
+  </head>
+  <body>
+    <h1>Builder di halaman server-rendered</h1>
+    <!-- Skema yang sudah tersimpan dikirim server lewat atribut (kosongkan atribut untuk form baru). -->
+    <fb-builder id="builder" schema="{&quot;schemaVersion&quot;:1,&quot;title&quot;:&quot;Formulir Pendaftaran&quot;,&quot;description&quot;:&quot;Halaman ini dirender server; skema dikirim lewat atribut.&quot;,&quot;fields&quot;:[{&quot;type&quot;:&quot;text&quot;,&quot;id&quot;:&quot;nama&quot;,&quot;label&quot;:&quot;Nama lengkap&quot;,&quot;required&quot;:true},{&quot;type&quot;:&quot;select&quot;,&quot;id&quot;:&quot;status&quot;,&quot;label&quot;:&quot;Status&quot;,&quot;options&quot;:[{&quot;value&quot;:&quot;lajang&quot;,&quot;label&quot;:&quot;Lajang&quot;},{&quot;value&quot;:&quot;menikah&quot;,&quot;label&quot;:&quot;Menikah&quot;}]},{&quot;type&quot;:&quot;text&quot;,&quot;id&quot;:&quot;pasangan&quot;,&quot;label&quot;:&quot;Nama pasangan&quot;,&quot;visibleWhen&quot;:{&quot;op&quot;:&quot;eq&quot;,&quot;field&quot;:&quot;status&quot;,&quot;value&quot;:&quot;menikah&quot;}},{&quot;type&quot;:&quot;repeater&quot;,&quot;id&quot;:&quot;barang&quot;,&quot;label&quot;:&quot;Barang bawaan&quot;,&quot;columns&quot;:[{&quot;type&quot;:&quot;text&quot;,&quot;id&quot;:&quot;nama&quot;,&quot;label&quot;:&quot;Nama barang&quot;,&quot;required&quot;:true},{&quot;type&quot;:&quot;number&quot;,&quot;id&quot;:&quot;qty&quot;,&quot;label&quot;:&quot;Jumlah&quot;,&quot;min&quot;:1}]}]}"></fb-builder>
+
+    <p>
+      <button type="button" id="simpan">Simpan ke server</button>
+      <span id="status">Belum disimpan</span>
+    </p>
+    <pre id="hasil"></pre>
+
+    <script type="module" src="../../packages/builder/dist/min/form-builder-builder.min.js"></script>
+    <script>
+      var builder = document.getElementById('builder');
+      var terakhir; // skema valid terakhir
+
+      builder.addEventListener('fb-change', function (e) {
+        // Jangan simpan skema setengah jadi (valid: false), mis. regex yang belum selesai diketik.
+        if (e.detail.valid) terakhir = e.detail.schema;
+        document.getElementById('status').textContent = e.detail.valid ? 'Ada perubahan belum disimpan' : 'Skema belum valid';
+      });
+
+      document.getElementById('simpan').addEventListener('click', function () {
+        var skema = terakhir || builder.getSchema();
+        fetch('/echo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(skema) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            document.getElementById('status').textContent = 'Tersimpan';
+            document.getElementById('hasil').textContent = JSON.stringify(j.received, null, 2);
+          });
+      });
+    </script>
+  </body>
+</html>

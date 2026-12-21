@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Contoh halaman server-rendered: form</title>
+    <link rel="icon" href="data:," />
+    <style>
+      /* CSS global milik halaman, sengaja agresif untuk membuktikan isolasi. */
+      body { font: 14px/1.4 Georgia, serif; margin: 24px; background: #f3efe6; }
+      label, input, select, button, table, td, th, p, h1, h2 { color: hotpink !important; border: 2px dotted red; }
+      pre { background: #fff; padding: 8px; max-height: 240px; overflow: auto; }
+    </style>
+  </head>
+  <body>
+    <h1>Halaman server-rendered</h1>
+
+    <!--
+      Server menaruh skema (dan nilai awal) langsung di atribut. JSON WAJIB di-escape sebagai atribut HTML
+      (tanda kutip jadi &quot;):
+        PHP    : htmlspecialchars(json_encode($skema), ENT_QUOTES)
+        Laravel: {{ json_encode($skema) }}   (Blade meng-escape otomatis)
+        Django : {{ skema_json }}            (autoescape bawaan)
+      Tidak perlu JavaScript untuk menampilkan form: elemen membaca atribut begitu berkas dimuat.
+    -->
+    <fb-renderer id="form" submit-label="Simpan"
+      schema="{&quot;schemaVersion&quot;:1,&quot;title&quot;:&quot;Formulir Pendaftaran&quot;,&quot;description&quot;:&quot;Halaman ini dirender server; skema dikirim lewat atribut.&quot;,&quot;fields&quot;:[{&quot;type&quot;:&quot;text&quot;,&quot;id&quot;:&quot;nama&quot;,&quot;label&quot;:&quot;Nama lengkap&quot;,&quot;required&quot;:true},{&quot;type&quot;:&quot;select&quot;,&quot;id&quot;:&quot;status&quot;,&quot;label&quot;:&quot;Status&quot;,&quot;options&quot;:[{&quot;value&quot;:&quot;lajang&quot;,&quot;label&quot;:&quot;Lajang&quot;},{&quot;value&quot;:&quot;menikah&quot;,&quot;label&quot;:&quot;Menikah&quot;}]},{&quot;type&quot;:&quot;text&quot;,&quot;id&quot;:&quot;pasangan&quot;,&quot;label&quot;:&quot;Nama pasangan&quot;,&quot;visibleWhen&quot;:{&quot;op&quot;:&quot;eq&quot;,&quot;field&quot;:&quot;status&quot;,&quot;value&quot;:&quot;menikah&quot;}},{&quot;type&quot;:&quot;repeater&quot;,&quot;id&quot;:&quot;barang&quot;,&quot;label&quot;:&quot;Barang bawaan&quot;,&quot;columns&quot;:[{&quot;type&quot;:&quot;text&quot;,&quot;id&quot;:&quot;nama&quot;,&quot;label&quot;:&quot;Nama barang&quot;,&quot;required&quot;:true},{&quot;type&quot;:&quot;number&quot;,&quot;id&quot;:&quot;qty&quot;,&quot;label&quot;:&quot;Jumlah&quot;,&quot;min&quot;:1}]}]}"
+      values="{&quot;nama&quot;:&quot;Budi Santoso&quot;,&quot;status&quot;:&quot;menikah&quot;,&quot;pasangan&quot;:&quot;Ani&quot;,&quot;barang&quot;:[{&quot;nama&quot;:&quot;Pensil&quot;,&quot;qty&quot;:3}]}"></fb-renderer>
+
+    <p><button type="button" id="cetak">Cetak / simpan PDF</button></p>
+    <h2>Hasil dari server (POST /echo)</h2>
+    <pre id="hasil">Belum dikirim.</pre>
+
+    <!-- Berkas hasil build. Di aplikasi nyata letakkan di folder statis, mis. /vendor/form-builder/. -->
+    <script type="module" src="../../packages/renderer/dist/min/form-builder-renderer.min.js"></script>
+    <script>
+      var form = document.getElementById('form');
+      var hasil = document.getElementById('hasil');
+
+      // Kirim ke server sebagai JSON. (Input di dalam Shadow DOM tidak ikut terkirim oleh <form> biasa.)
+      form.addEventListener('fb-submit', function (e) {
+        fetch('/echo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(e.detail.values) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) { hasil.textContent = JSON.stringify(j, null, 2); });
+      });
+      form.addEventListener('fb-invalid', function (e) {
+        hasil.textContent = 'TIDAK VALID\n' + JSON.stringify(e.detail.errors, null, 2);
+      });
+
+      // Cetak dimuat hanya saat dibutuhkan (import() dinamis bekerja juga dari skrip biasa).
+      document.getElementById('cetak').addEventListener('click', function () {
+        import('../../packages/print/dist/min/form-builder-print.min.js').then(function (m) {
+          return m.printForm({ schema: JSON.parse(form.getAttribute('schema')), values: form.getValues(), title: 'Formulir Pendaftaran' });
+        });
+      });
+    </script>
+  </body>
+</html>
