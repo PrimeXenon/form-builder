@@ -1,5 +1,5 @@
 import type { FormDefinition, Issue } from '@form-builder/core';
-import { createShadowMount, formCss } from '@form-builder/ui-shared';
+import { createShadowMount, formCss, viewerCss } from '@form-builder/ui-shared';
 import { FormBuilder } from './controller.js';
 import { builderCss } from './styles.js';
 
@@ -21,7 +21,7 @@ export class FbBuilderElement extends HTMLElement {
 
   constructor() {
     super();
-    const mount = createShadowMount(this, formCss + builderCss);
+    const mount = createShadowMount(this, formCss + viewerCss + builderCss);
     this.builder = new FormBuilder(mount, {
       onChange: (detail) => this.emit('fb-change', detail),
       onSelect: (detail) => this.emit('fb-select', detail),

@@ -1,13 +1,70 @@
-import { conditionCandidates, findField, type FieldAddress, type FieldPatch, type FieldType } from '@form-builder/core';
+import {
+  DEFAULT_PAGE,
+  MAX_MARGIN_MM,
+  PAPER_SIZES,
+  findPaper,
+  conditionCandidates,
+  findField,
+  type FieldAddress,
+  type FieldPatch,
+  type FieldType,
+  type Orientation,
+  type PaperSize,
+} from '@form-builder/core';
+import { formatMm } from '@form-builder/ui-shared';
 import { useState } from 'preact/hooks';
 import type { Actions, BuilderState } from './controller.js';
 import { ConditionEditor } from './ConditionEditor.js';
 import { OptionsEditor } from './OptionsEditor.js';
-import { CheckRow, DateRow, IdRow, NumberRow, TextRow } from './props.js';
+import { CheckRow, DateRow, IdRow, NumberRow, NumInput, Row, TextRow } from './props.js';
 import { strings } from './strings.js';
 import { addressKey, sameAddress } from './target.js';
 
 const LEAF_TYPES: FieldType[] = ['text', 'number', 'date', 'select', 'checkbox'];
+
+function PageSettingsRows({ state, actions }: { state: BuilderState; actions: Actions }) {
+  const page = state.form.page;
+  // Kertas yang tidak dikenal ditampilkan (dan dipakai) sebagai A4; skemanya baru berubah bila pengguna memilih kertas.
+  const paper: PaperSize = findPaper(page?.paper).id;
+  const orientation: Orientation = page?.orientation ?? DEFAULT_PAGE.orientation;
+  const margin = page?.marginMm ?? DEFAULT_PAGE.marginMm;
+  // Selalu simpan ketiganya agar hasil di renderer/print tidak bergantung pada bawaan library.
+  const set = (patch: { paper?: PaperSize; orientation?: Orientation; marginMm?: number }) =>
+    actions.setMeta({ page: { paper, orientation, marginMm: margin, ...patch } });
+  return (
+    <>
+      <Row label={strings.paper} id="fbp-paper">
+        <select class="fb-select" id="fbp-paper" value={paper} onChange={(e) => set({ paper: e.currentTarget.value as PaperSize })}>
+          {PAPER_SIZES.map((p) => (
+            <option value={p.id} key={p.id} selected={p.id === paper}>
+              {p.id} — {formatMm(p.widthMm)} × {formatMm(p.heightMm)} mm
+            </option>
+          ))}
+        </select>
+      </Row>
+      <Row label={strings.orientation} id="fbp-orientation">
+        <select class="fb-select" id="fbp-orientation" value={orientation} onChange={(e) => set({ orientation: e.currentTarget.value as Orientation })}>
+          <option value="portrait" selected={orientation === 'portrait'}>
+            {strings.portrait}
+          </option>
+          <option value="landscape" selected={orientation === 'landscape'}>
+            {strings.landscape}
+          </option>
+        </select>
+      </Row>
+      <Row label={strings.margin} id="fbp-margin" hint={strings.marginHint}>
+        <NumInput
+          id="fbp-margin"
+          min={0}
+          max={MAX_MARGIN_MM}
+          value={margin}
+          // Skema harus tetap valid: nilai di luar rentang dijepit, kosong = margin bawaan.
+          onInput={(v) => set({ marginMm: Math.min(MAX_MARGIN_MM, Math.max(0, v ?? DEFAULT_PAGE.marginMm)) })}
+        />
+      </Row>
+    </>
+  );
+}
 
 function FormPanel({ state, actions }: { state: BuilderState; actions: Actions }) {
   return (
@@ -15,6 +72,7 @@ function FormPanel({ state, actions }: { state: BuilderState; actions: Actions }
       <h3 class="fbb-heading">{strings.formSettings}</h3>
       <TextRow id="fbp-title" label={strings.title} value={state.form.title} onInput={(title) => actions.setMeta({ title })} />
       <TextRow id="fbp-desc" label={strings.description} multiline value={state.form.description} onInput={(description) => actions.setMeta({ description })} />
+      <PageSettingsRows state={state} actions={actions} />
     </section>
   );
 }

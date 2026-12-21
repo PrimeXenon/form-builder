@@ -1,5 +1,5 @@
 import type { FieldAddress, Target } from '@form-builder/core';
-import { FormView, type FieldWrapperInfo } from '@form-builder/ui-shared';
+import { FormView, PaperViewer, type FieldWrapperInfo } from '@form-builder/ui-shared';
 import type { Actions, BuilderState } from './controller.js';
 import { strings } from './strings.js';
 import { accepts, clearHints } from './dnd.js';
@@ -7,6 +7,9 @@ import { DRAG_TYPE, dropTarget, resolveMove, sameAddress, zoneFor, type DragPayl
 
 /** Klik di toolbar tidak boleh sampai ke kanvas (yang membatalkan seleksi). */
 const stop = (e: Event) => e.stopPropagation();
+
+/** Toolbar zoom ada di dalam kanvas tetapi bukan bagian dari kertas: klik dan drop di sana diabaikan. */
+const onZoombar = (e: Event) => !!(e.target as Element).closest('.fb-zoombar');
 
 function Toolbar({ address, state, actions }: { address: FieldAddress; state: BuilderState; actions: Actions }) {
   const confirming = state.pendingDelete !== null && sameAddress(state.pendingDelete, address);
@@ -138,36 +141,43 @@ export function Canvas({ state, actions }: { state: BuilderState; actions: Actio
   };
 
   return (
-    <main
+    <PaperViewer
+      page={form.page}
+      zoom={state.zoom}
+      onZoom={actions.setZoom}
       class="fbb-canvas"
-      onClick={() => actions.select(null)}
-      onDragOver={(e) => {
-        const drag = actions.getDrag();
-        if (!drag || !accepts(e)) return;
-        if (!allowed(drag, {})) return clearHints(e.currentTarget);
-        e.preventDefault(); // di luar field mana pun → tambah di akhir form
-        const paper = e.currentTarget.querySelector<HTMLElement>('.fbb-paper')!;
-        if (paper.dataset.drop !== 'end') {
+      sheetClass="fbb-paper"
+      rootProps={{
+        role: 'main',
+        onClick: (e) => {
+          if (!onZoombar(e)) actions.select(null);
+        },
+        onDragOver: (e) => {
+          const drag = actions.getDrag();
+          if (!drag || !accepts(e) || onZoombar(e)) return;
+          if (!allowed(drag, {})) return clearHints(e.currentTarget);
+          e.preventDefault(); // di luar field mana pun → tambah di akhir form
+          const paper = e.currentTarget.querySelector<HTMLElement>('.fbb-paper')!;
+          if (paper.dataset.drop !== 'end') {
+            clearHints(e.currentTarget);
+            paper.dataset.drop = 'end';
+          }
+        },
+        onDragLeave: (e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) clearHints(e.currentTarget);
+        },
+        onDrop: (e) => {
+          const drag = actions.getDrag();
+          if (!drag || !accepts(e) || onZoombar(e)) return;
+          e.preventDefault();
           clearHints(e.currentTarget);
-          paper.dataset.drop = 'end';
-        }
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) clearHints(e.currentTarget);
-      }}
-      onDrop={(e) => {
-        const drag = actions.getDrag();
-        if (!drag || !accepts(e)) return;
-        e.preventDefault();
-        clearHints(e.currentTarget);
-        actions.dragEnd();
-        execute(drag, {});
+          actions.dragEnd();
+          execute(drag, {});
+        },
       }}
     >
-      <div class="fbb-paper">
-        <FormView form={form} values={{}} design disabled fieldWrapper={wrap} />
-        {form.fields.length === 0 && <p class="fb-design-empty">{strings.canvasEmpty}</p>}
-      </div>
-    </main>
+      <FormView form={form} values={{}} design disabled fieldWrapper={wrap} />
+      {form.fields.length === 0 && <p class="fb-design-empty">{strings.canvasEmpty}</p>}
+    </PaperViewer>
   );
 }

@@ -29,7 +29,7 @@ export function App({ state, actions }: { state: BuilderState; actions: Actions 
         </div>
       ) : (
         <div class="fbb-body fbb-body-single">
-          <Preview form={state.form} />
+          <Preview form={state.form} zoom={state.zoom} onZoom={actions.setZoom} />
         </div>
       )}
       {state.jsonOpen && <JsonDialog state={state} actions={actions} />}

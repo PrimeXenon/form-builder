@@ -50,6 +50,9 @@ describe('<fb-builder>', () => {
   it('mulai dari form kosong dengan petunjuk dan pengaturan form', () => {
     const { el } = mountEl();
     expect(el.getSchema()).toMatchObject({ schemaVersion: 1, fields: [] });
+    // Kertas ikut tertulis di skema form baru (tampil di JSON), bukan hanya bawaan yang tak terlihat.
+    expect(el.getSchema()!.page).toEqual({ paper: 'A4', orientation: 'portrait', marginMm: 15 });
+    expect(parseFormDefinition(el.getSchema()).success).toBe(true);
     expect(q(el, '.fb-design-empty')?.textContent).toContain('Form masih kosong');
     expect(q<HTMLInputElement>(el, '#fbp-title')?.value).toBe('Form tanpa judul');
   });
@@ -503,3 +506,114 @@ describe('editor kondisi', () => {
   });
 });
 
+
+describe('<fb-builder> kertas dan zoom', () => {
+  const sheet = (el: HTMLElement) => q<HTMLElement>(el, '.fbb-paper')!;
+  const choose = (sel: HTMLSelectElement, value: string) => {
+    sel.value = value;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const zoomBtn = (el: HTMLElement, label: string) => q<HTMLButtonElement>(el, `button[aria-label="${label}"]`)!;
+
+  it('kanvas berupa lembar A4 (mm) bila skema tidak menyebut kertas', () => {
+    const { el } = mountEl(withReference);
+    expect(sheet(el).classList.contains('fb-sheet')).toBe(true);
+    expect(sheet(el).style.width).toBe('210mm');
+    expect(sheet(el).style.minHeight).toBe('297mm');
+    expect(sheet(el).style.padding).toBe('15mm');
+  });
+
+  it('daftar kertas di panel berisi ukuran dalam mm', () => {
+    const { el } = mountEl(withReference);
+    const options = [...q<HTMLSelectElement>(el, '#fbp-paper')!.options].map((o) => o.textContent);
+    expect(options).toContain('A4 — 210 × 297 mm');
+    expect(options).toContain('F4 — 215 × 330 mm');
+    expect(options).toContain('Letter — 215,9 × 279,4 mm');
+    expect(q<HTMLSelectElement>(el, '#fbp-paper')!.value).toBe('A4');
+  });
+
+  it('memilih kertas mengubah lembar dan menyimpan `page` di skema yang valid', () => {
+    const { el, changes } = mountEl(withReference);
+    choose(q<HTMLSelectElement>(el, '#fbp-paper')!, 'A5');
+    expect(sheet(el).style.width).toBe('148mm');
+    expect(sheet(el).style.minHeight).toBe('210mm');
+    expect(el.getSchema()!.page).toEqual({ paper: 'A5', orientation: 'portrait', marginMm: 15 });
+    expect(changes.at(-1)).toMatchObject({ valid: true });
+
+    choose(q<HTMLSelectElement>(el, '#fbp-orientation')!, 'landscape');
+    expect(sheet(el).style.width).toBe('210mm');
+    expect(sheet(el).style.minHeight).toBe('148mm');
+    expect(q(el, '.fb-zoombar-paper')!.textContent).toContain('A5 · 210 × 148 mm');
+  });
+
+  it('kertas di skema yang tidak dikenal tampil sebagai A4 dan skema tidak diubah sampai pengguna mengubah pengaturan', () => {
+    const { el, changes } = mountEl({ ...withReference, page: { paper: 'A0', marginMm: 10 } });
+    expect(sheet(el).style.width).toBe('210mm');
+    expect(q<HTMLSelectElement>(el, '#fbp-paper')!.value).toBe('A4');
+    expect(q(el, '.fb-zoombar-paper')!.textContent).toContain('A4 · 210 × 297 mm');
+    expect(el.getSchema()!.page).toEqual({ paper: 'A0', marginMm: 10 });
+    expect(changes).toHaveLength(0);
+    type(q<HTMLInputElement>(el, '#fbp-margin')!, '20');
+    expect(el.getSchema()!.page).toEqual({ paper: 'A4', orientation: 'portrait', marginMm: 20 });
+  });
+
+  it('margin dalam mm; nilai di luar rentang dijepit sehingga skema tetap valid', () => {
+    const { el } = mountEl(withReference);
+    type(q<HTMLInputElement>(el, '#fbp-margin')!, '25');
+    expect(sheet(el).style.padding).toBe('25mm');
+    type(q<HTMLInputElement>(el, '#fbp-margin')!, '80');
+    expect(el.getSchema()!.page!.marginMm).toBe(50);
+    expect(parseFormDefinition(el.getSchema()).success).toBe(true);
+  });
+
+  it('pengaturan kertas bisa di-undo', () => {
+    const { el } = mountEl(withReference);
+    choose(q<HTMLSelectElement>(el, '#fbp-paper')!, 'A3');
+    expect(sheet(el).style.width).toBe('297mm');
+    el.undo();
+    expect(el.getSchema()!.page).toBeUndefined();
+    expect(sheet(el).style.width).toBe('210mm');
+  });
+
+  it('memuat skema yang sudah berisi `page`', () => {
+    const { el } = mountEl({ ...withReference, page: { paper: 'Legal', orientation: 'portrait', marginMm: 10 } });
+    expect(sheet(el).style.width).toBe('215.9mm');
+    expect(q<HTMLSelectElement>(el, '#fbp-paper')!.value).toBe('Legal');
+    expect(q<HTMLInputElement>(el, '#fbp-margin')!.value).toBe('10');
+  });
+
+  it('zoom: perbesar/perkecil mengubah skala lembar, bukan skema, dan tidak mencatat undo', () => {
+    const { el, changes } = mountEl(withReference);
+    const before = changes.length;
+    zoomBtn(el, 'Perkecil').click(); // dari "pas lebar" (100% di environment tanpa tata letak) → 75%
+    expect(sheet(el).style.zoom).toBe('0.75');
+    zoomBtn(el, 'Perbesar').click();
+    zoomBtn(el, 'Perbesar').click();
+    expect(sheet(el).style.zoom).toBe('1.25');
+    expect(changes).toHaveLength(before);
+    expect(el.getSchema()!.page).toBeUndefined();
+  });
+
+  it('klik toolbar zoom tidak membatalkan seleksi field', () => {
+    const { el } = mountEl(withReference);
+    hit(el, 'Status').click();
+    expect(q(el, '.fbb-node[data-selected="true"]')).not.toBeNull();
+    zoomBtn(el, 'Perbesar').click();
+    expect(q(el, '.fbb-node[data-selected="true"]')).not.toBeNull();
+    q(el, '.fb-sheet')!.click();
+    expect(q(el, '.fbb-node[data-selected="true"]')).toBeNull();
+  });
+
+  it('zoom bertahan saat pindah ke pratinjau, dan pratinjau memakai kertas yang sama', () => {
+    const { el } = mountEl({ ...withReference, page: { paper: 'A5', orientation: 'portrait', marginMm: 15 } });
+    zoomBtn(el, 'Perbesar').click(); // → 125%
+    button(el, 'Pratinjau').click();
+    const preview = q<HTMLElement>(el, '.fbb-preview .fb-sheet')!;
+    expect(preview.style.width).toBe('148mm');
+    expect(preview.style.zoom).toBe('1.25');
+    // zoom yang diubah di pratinjau kembali ke builder
+    zoomBtn(el, 'Perbesar').click();
+    button(el, 'Edit').click();
+    expect(sheet(el).style.zoom).toBe('1.5');
+  });
+});

@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import {
+  DEFAULT_PAGE,
   FormOpError,
   addField,
   createField,
@@ -18,9 +19,10 @@ import {
   type FieldType,
   type FormDefinition,
   type Issue,
+  type PageSettings,
   type Target,
 } from '@form-builder/core';
-import { SchemaError, defaultStrings } from '@form-builder/ui-shared';
+import { SchemaError, defaultStrings, type Zoom } from '@form-builder/ui-shared';
 import { App } from './App.js';
 import { addressKey, insertTarget, type DragPayload } from './target.js';
 
@@ -57,7 +59,9 @@ export interface Actions {
   rename(address: FieldAddress, newId: string): string | undefined;
   /** Ubah label/nilai opsi field pilihan; mengembalikan pesan error bila ditolak. */
   updateOption(address: FieldAddress, value: string, patch: { label?: string; value?: string }): string | undefined;
-  setMeta(patch: { title?: string; description?: string }): void;
+  setMeta(patch: { title?: string; description?: string; page?: PageSettings }): void;
+  /** Zoom kanvas/pratinjau. Tidak masuk riwayat undo dan tidak mengubah skema. */
+  setZoom(zoom: Zoom): void;
   undo(): void;
   redo(): void;
   setMode(mode: Mode): void;
@@ -83,9 +87,16 @@ export interface BuilderState {
   canRedo: boolean;
   mode: Mode;
   jsonOpen: boolean;
+  zoom: Zoom;
 }
 
-const emptyForm = (): FormDefinition => ({ schemaVersion: 1, title: 'Form tanpa judul', fields: [] });
+/** Form baru memuat `page` secara eksplisit, sehingga kertasnya terlihat di JSON dan tidak bergantung pada bawaan library. */
+const emptyForm = (): FormDefinition => ({
+  schemaVersion: 1,
+  title: 'Form tanpa judul',
+  page: { paper: DEFAULT_PAGE.paper, orientation: DEFAULT_PAGE.orientation, marginMm: DEFAULT_PAGE.marginMm },
+  fields: [],
+});
 
 /**
  * Mengelola state builder (skema, seleksi) dan merender `App` ke `mount`.
@@ -98,6 +109,7 @@ export class FormBuilder {
   private pendingDelete: FieldAddress | null = null;
   private mode: Mode = 'edit';
   private jsonOpen = false;
+  private zoom: Zoom = 'fit';
   private drag: DragPayload | null = null;
   private undoStack: FormDefinition[] = [];
   private redoStack: FormDefinition[] = [];
@@ -312,8 +324,18 @@ export class FormBuilder {
           if (patch.description) next.description = patch.description;
           else delete next.description;
         }
+        if ('page' in patch) {
+          if (patch.page) next.page = patch.page;
+          else delete next.page;
+        }
         return next;
       }, undefined, `meta:${Object.keys(patch).sort().join(',')}`);
+    },
+
+    setZoom: (zoom) => {
+      if (zoom === this.zoom) return;
+      this.zoom = zoom;
+      this.draw();
     },
 
     undo: () => this.travel(this.undoStack, this.redoStack),
@@ -386,6 +408,7 @@ export class FormBuilder {
       canRedo: this.redoStack.length > 0,
       mode: this.mode,
       jsonOpen: this.jsonOpen,
+      zoom: this.zoom,
     };
     render(<App state={state} actions={this.actions} />, this.mount);
   }

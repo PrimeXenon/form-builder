@@ -36,7 +36,7 @@ export const builderCss = /* css */ `
 .fbb-seg .fb-btn:first-child { border-radius: var(--fb-radius) 0 0 var(--fb-radius); }
 .fbb-seg .fb-btn:last-child { margin-left: -1px; border-radius: 0 var(--fb-radius) var(--fb-radius) 0; }
 .fbb-seg .fb-btn[aria-pressed="true"] { color: var(--fb-color-primary-text); background: var(--fb-color-primary); border-color: var(--fb-color-primary); }
-.fbb-preview-hint { max-width: 720px; margin: 0 auto 12px; }
+.fbb-preview-hint { margin: 0; padding: 8px 12px; background: var(--fb-color-bg); border-bottom: 1px solid var(--fb-color-border); }
 
 .fbb-modal { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(17, 24, 39, 0.45); }
 .fbb-dialog {
@@ -69,19 +69,17 @@ export const builderCss = /* css */ `
 .fbb-palette-item { width: 100%; text-align: left; }
 .fbb-row { display: flex; flex-direction: column; gap: 4px; }
 
-.fbb-canvas { min-width: 0; padding: 24px; overflow: auto; }
+/* Kanvas = PaperViewer (latar abu-abu, lembar kertas, toolbar zoom) dari ui-shared.
+   Ukuran, margin, dan bayangan lembar ditentukan di sana; di sini hanya perilaku builder. */
+.fbb-canvas, .fbb-preview { min-width: 0; min-height: 0; }
 .fbb-paper {
-  max-width: 720px;
-  min-height: 200px;
-  margin: 0 auto;
-  padding: 24px;
-  background: var(--fb-color-bg);
-  border-radius: var(--fb-radius);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
   display: flex;
   flex-direction: column;
   gap: var(--fb-gap);
 }
+.fbb-preview { display: flex; flex-direction: column; background: #e5e7eb; }
+.fbb-preview-view { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.fbb-preview-view > .fb-viewer { flex: 1; height: auto; }
 
 /* Lapisan seleksi. .fbb-hit sengaja ada SEBELUM isi di DOM: field di dalam section
    (juga berposisi) tergambar di atas lapisan section-nya. */
@@ -111,7 +109,7 @@ export const builderCss = /* css */ `
 .fbb-node[data-drop="before"]::before { top: -10px; }
 .fbb-node[data-drop="after"]::after { bottom: -10px; }
 .fbb-paper { position: relative; }
-.fbb-paper[data-drop="end"]::after { bottom: 8px; left: 24px; right: 24px; }
+.fbb-paper[data-drop="end"]::after { bottom: 8px; left: var(--fb-margin, 24px); right: var(--fb-margin, 24px); }
 .fbb-node[data-drop="into"] > .fbb-hit { outline: 2px dashed var(--fb-color-primary); background: rgba(37, 99, 235, 0.1); }
 
 .fbb-toolbar {

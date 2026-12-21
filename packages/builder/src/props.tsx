@@ -26,7 +26,7 @@ export function TextRow(p: { label: string; value: string | undefined; onInput: 
 }
 
 /** Input angka: kosong → `undefined`. Nilai disinkronkan manual agar ketikan seperti "1." tidak terhapus. */
-export function NumInput(p: { value: number | undefined; onInput: (v: number | undefined) => void; id?: string; min?: number; ariaLabel?: string }) {
+export function NumInput(p: { value: number | undefined; onInput: (v: number | undefined) => void; id?: string; min?: number; max?: number; ariaLabel?: string }) {
   const want = p.value === undefined ? '' : String(p.value);
   return (
     <input
@@ -34,6 +34,7 @@ export function NumInput(p: { value: number | undefined; onInput: (v: number | u
       id={p.id}
       type="number"
       min={p.min}
+      max={p.max}
       aria-label={p.ariaLabel}
       ref={(el) => {
         if (el && el.value !== want && !(el.value !== '' && Number(el.value) === p.value)) el.value = want;
